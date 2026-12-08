@@ -11,6 +11,6 @@ Embed code for a Canvas page or quiz question (HTML editor):
 
 ```html
 <iframe src="https://jolayfield.github.io/chem332-sims-preview/pib-preview.html?v=1"
-        title="Particle in a box simulation" width="100%" height="520"
+        title="Particle in a box simulation" width="100%" height="480"
         style="border:0" loading="lazy"></iframe>
 ```
