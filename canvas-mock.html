@@ -39,7 +39,7 @@
 
 <script>
   const sel = document.getElementById('v'), sim = document.getElementById('sim');
-  for (let i = 1; i <= 8; i++) sel.add(new Option('Version ' + i, i));
+  for (let i = 1; i <= 11; i++) sel.add(new Option('Version ' + i, i));
   sel.onchange = () => { sim.src = 'pib-preview.html?v=' + sel.value; };
 </script>
 </body>
