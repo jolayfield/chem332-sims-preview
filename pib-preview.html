@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Particle in a box: preview prototype</title>
+<style>
+  :root {
+    --bg: #fbfaf7; --ink: #1f2328; --muted: #5b6168; --line: #d8d4cc;
+    --psi: #1d5fa8; --prob: #b4531c; --mark: #2a7a3b; --wall: #444;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 10px 12px 14px; }
+  .top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .title { font-weight: 600; }
+  .ver { color: var(--muted); font-size: 13px; }
+  canvas { display: block; width: 100%; height: 300px; background: #fff;
+    border: 1px solid var(--line); border-radius: 6px; touch-action: none; cursor: crosshair; }
+  canvas:focus { outline: 2px solid var(--psi); outline-offset: 2px; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+  button { font: inherit; padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px;
+    background: #fff; color: var(--ink); cursor: pointer; }
+  button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .readout { font-variant-numeric: tabular-nums; min-width: 150px; }
+  table { border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 14px; }
+  td, th { border: 1px solid var(--line); padding: 2px 8px; text-align: right; }
+  th { background: #f1eee8; font-weight: 600; }
+  .help { color: var(--muted); font-size: 13px; margin-top: 6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="title">Electron in a one-dimensional box</div>
+    <div class="ver" id="ver"></div>
+  </div>
+
+  <canvas id="c" tabindex="0" role="img"
+    aria-label="Animated wavefunction of an electron in a box. Use the left and right arrow keys to move the cursor and Enter to record a position."></canvas>
+
+  <div class="row">
+    <span class="readout" id="readout" aria-live="polite">x = --</span>
+    <button id="mark" type="button">Record position</button>
+    <button id="clear" type="button">Clear</button>
+    <span style="flex:1"></span>
+    <button id="mode-psi" type="button" aria-pressed="true">Show &psi;</button>
+    <button id="mode-prob" type="button" aria-pressed="false">Show |&psi;|&sup2;</button>
+    <button id="pause" type="button" aria-pressed="false">Pause</button>
+  </div>
+
+  <div class="row">
+    <table aria-label="Recorded positions">
+      <thead><tr><th>#</th><th>x (nm)</th></tr></thead>
+      <tbody id="marks"><tr><td colspan="2" style="text-align:center;color:#888">No positions recorded</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="help">Move the pointer over the plot (or tap it) to read the position x. Click, tap or press Enter to record it. Positions are given to 0.01 nm.</div>
+</div>
+
+<script>
+(() => {
+  // Variants: box length L (nm), quantum number n, and left-wall offset x0 (nm).
+  // The page never displays n, L or the energy; students obtain them from measurements.
+  const VARIANTS = [
+    { n: 2, L: 0.80, x0: 0.30 },
+    { n: 3, L: 1.20, x0: 0.15 },
+    { n: 4, L: 1.50, x0: 0.25 },
+    { n: 2, L: 0.60, x0: 0.45 },
+    { n: 3, L: 0.90, x0: 0.35 },
+    { n: 4, L: 1.10, x0: 0.20 },
+    { n: 5, L: 1.40, x0: 0.10 },
+    { n: 3, L: 0.70, x0: 0.40 },
+  ];
+  const params = new URLSearchParams(location.search);
+  let v = parseInt(params.get('v') || '1', 10);
+  if (!(v >= 1 && v <= VARIANTS.length)) v = 1;
+  const { n, L, x0 } = VARIANTS[v - 1];
+  document.getElementById('ver').textContent = 'Version ' + v;
+
+  const X_MAX = 2.0;            // visible axis: 0 to 2.0 nm
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const readout = document.getElementById('readout');
+  const marksBody = document.getElementById('marks');
+  let mode = 'psi', paused = false, cursorX = null, marks = [], t0 = performance.now();
+
+  const pad = { l: 36, r: 16, t: 16, b: 34 };
+  function size() {
+    const dpr = window.devicePixelRatio || 1;
+    const r = canvas.getBoundingClientRect();
+    canvas.width = Math.round(r.width * dpr);
+    canvas.height = Math.round(r.height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  const W = () => canvas.getBoundingClientRect().width;
+  const H = () => canvas.getBoundingClientRect().height;
+  const xToPx = x => pad.l + (x / X_MAX) * (W() - pad.l - pad.r);
+  const pxToX = px => ((px - pad.l) / (W() - pad.l - pad.r)) * X_MAX;
+
+  function draw(now) {
+    const w = W(), h = H();
+    ctx.clearRect(0, 0, w, h);
+    const yMid = pad.t + (h - pad.t - pad.b) / 2;
+    const amp = (h - pad.t - pad.b) / 2 - 6;
+    const yBase = h - pad.b;
+
+    // Axis with unlabeled 0.1 nm ticks; numbers only every 0.5 nm so the walls must be measured.
+    ctx.strokeStyle = '#999'; ctx.lineWidth = 1; ctx.fillStyle = '#666';
+    ctx.font = '12px system-ui, sans-serif'; ctx.textAlign = 'center';
+    ctx.beginPath(); ctx.moveTo(pad.l, yBase); ctx.lineTo(w - pad.r, yBase); ctx.stroke();
+    for (let i = 0; i <= 20; i++) {
+      const px = xToPx(i * 0.1), big = i % 5 === 0;
+      ctx.beginPath(); ctx.moveTo(px, yBase); ctx.lineTo(px, yBase + (big ? 7 : 4)); ctx.stroke();
+      if (big) ctx.fillText((i * 0.1).toFixed(1), px, yBase + 20);
+    }
+    ctx.textAlign = 'right'; ctx.fillText('x (nm)', w - pad.r, yBase - 4);
+
+    // Box walls
+    const xl = xToPx(x0), xr = xToPx(x0 + L);
+    ctx.fillStyle = 'rgba(0,0,0,0.06)';
+    ctx.fillRect(pad.l, pad.t, xl - pad.l, yBase - pad.t);
+    ctx.fillRect(xr, pad.t, w - pad.r - xr, yBase - pad.t);
+    ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--wall');
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(xl, pad.t); ctx.lineTo(xl, yBase); ctx.moveTo(xr, pad.t); ctx.lineTo(xr, yBase); ctx.stroke();
+
+    // Wavefunction. psi oscillates in time as cos(wt); |psi|^2 is stationary.
+    const t = paused ? 0 : (now - t0) / 1000;
+    const phase = Math.cos(2 * Math.PI * 0.5 * t);
+    ctx.lineWidth = 2.5;
+    if (mode === 'psi') {
+      ctx.strokeStyle = '#ccc'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(xl, yMid); ctx.lineTo(xr, yMid); ctx.stroke();
+      ctx.lineWidth = 2.5; ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--psi');
+    } else {
+      ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--prob');
+    }
+    ctx.beginPath();
+    const steps = 400;
+    for (let i = 0; i <= steps; i++) {
+      const x = x0 + (i / steps) * L;
+      const s = Math.sin(n * Math.PI * (x - x0) / L);
+      const y = mode === 'psi' ? yMid - amp * s * phase : yBase - 1.8 * amp * s * s;
+      const px = xToPx(x);
+      if (i === 0) ctx.moveTo(px, y); else ctx.lineTo(px, y);
+    }
+    ctx.stroke();
+
+    // Recorded marks
+    ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--mark');
+    ctx.fillStyle = ctx.strokeStyle; ctx.lineWidth = 1; ctx.setLineDash([4, 3]); ctx.textAlign = 'center';
+    marks.forEach((m, i) => {
+      const px = xToPx(m);
+      ctx.beginPath(); ctx.moveTo(px, pad.t); ctx.lineTo(px, yBase); ctx.stroke();
+      ctx.fillText(String(i + 1), px, pad.t + 10);
+    });
+    ctx.setLineDash([]);
+
+    // Crosshair
+    if (cursorX !== null) {
+      const px = xToPx(cursorX);
+      ctx.strokeStyle = '#222'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(px, pad.t); ctx.lineTo(px, yBase); ctx.stroke();
+    }
+    requestAnimationFrame(draw);
+  }
+
+  function setCursor(x) {
+    cursorX = Math.min(X_MAX, Math.max(0, Math.round(x * 100) / 100));
+    readout.textContent = 'x = ' + cursorX.toFixed(2) + ' nm';
+  }
+  function record() {
+    if (cursorX === null) return;
+    marks.push(cursorX); renderMarks();
+  }
+  function renderMarks() {
+    marksBody.innerHTML = marks.length
+      ? marks.map((m, i) => `<tr><td>${i + 1}</td><td>${m.toFixed(2)}</td></tr>`).join('')
+      : '<tr><td colspan="2" style="text-align:center;color:#888">No positions recorded</td></tr>';
+  }
+
+  canvas.addEventListener('pointermove', e => {
+    const r = canvas.getBoundingClientRect(); setCursor(pxToX(e.clientX - r.left));
+  });
+  canvas.addEventListener('pointerdown', e => {
+    const r = canvas.getBoundingClientRect(); setCursor(pxToX(e.clientX - r.left)); record();
+  });
+  canvas.addEventListener('keydown', e => {
+    const step = e.shiftKey ? 0.1 : 0.01;
+    if (e.key === 'ArrowRight') { setCursor((cursorX ?? 0) + step); e.preventDefault(); }
+    else if (e.key === 'ArrowLeft') { setCursor((cursorX ?? 0) - step); e.preventDefault(); }
+    else if (e.key === 'Enter' || e.key === ' ') { record(); e.preventDefault(); }
+  });
+  document.getElementById('mark').onclick = record;
+  document.getElementById('clear').onclick = () => { marks = []; renderMarks(); };
+  const bPsi = document.getElementById('mode-psi'), bProb = document.getElementById('mode-prob');
+  bPsi.onclick = () => { mode = 'psi'; bPsi.setAttribute('aria-pressed', 'true'); bProb.setAttribute('aria-pressed', 'false'); };
+  bProb.onclick = () => { mode = 'prob'; bProb.setAttribute('aria-pressed', 'true'); bPsi.setAttribute('aria-pressed', 'false'); };
+  const bPause = document.getElementById('pause');
+  bPause.onclick = () => { paused = !paused; bPause.setAttribute('aria-pressed', String(paused)); bPause.textContent = paused ? 'Play' : 'Pause'; };
+
+  window.addEventListener('resize', size);
+  size(); requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>
