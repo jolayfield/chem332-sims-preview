@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex"><title>Electron double slit</title>
+<link rel="stylesheet" href="lib/simkit.css">
+<style>#screen{display:block;width:100%;height:70px;background:#111;border-radius:6px;margin-bottom:6px}</style></head>
+<body><div class="wrap">
+  <div class="top"><div class="title">Electrons through a double slit</div><div class="ver" id="ver"></div></div>
+  <div class="given">Slit separation <b id="d"></b>, slit-to-screen distance <b id="D"></b>. The electron kinetic energy is not shown.</div>
+  <canvas id="screen" aria-label="Detector screen showing electron hits"></canvas>
+  <canvas id="c" class="plot short" aria-label="Electron counts and intensity across the screen"></canvas>
+  <div class="row">
+    <button id="f100" type="button">Send 100 electrons</button><button id="f1000" type="button">Send 1000</button>
+    <button id="curve" type="button" aria-pressed="false">Show intensity curve</button>
+    <span id="count" class="readout">0 electrons</span>
+  </div>
+  <div class="row">
+    <span class="readout" id="rd" aria-live="polite">x = --</span>
+    <button id="rec" type="button">Record position</button><button id="clr" type="button">Clear</button>
+  </div>
+  <div class="row"><table class="data"><thead><tr><th>#</th><th>y (&micro;m)</th></tr></thead><tbody id="tb"></tbody></table></div>
+  <div class="help">Each dot is one electron arriving at the screen. Read positions on the plot below (0.1 &micro;m resolution); click or press Enter to record.</div>
+</div>
+<script src="lib/simkit.js"></script>
+<script>
+(async () => {
+  const { v, p } = await SimKit.load('doubleslit');
+  const lam = 1.22643 / Math.sqrt(p.KE) * 1e-9;           // m, nonrelativistic de Broglie
+  const fringe = lam * p.D / (p.d * 1e-6) * 1e6;           // fringe spacing, micrometres
+  const a = p.d / 4;                                        // slit width, micrometres
+  const Y = 300;                                            // half-width of screen, micrometres
+  const I = y => { const b = Math.PI * y / fringe; const s = Math.PI * (a / p.d) * y / fringe;
+    return Math.cos(b) ** 2 * (s === 0 ? 1 : (Math.sin(s) / s) ** 2); };
+  document.getElementById('d').textContent = p.d.toFixed(1) + ' µm';
+  document.getElementById('D').textContent = p.D.toFixed(2) + ' m';
+  const NB = 300, bins = new Array(NB).fill(0), hits = [];
+  const rnd = SimKit.rng(1000 + v);
+  let showCurve = false;
+  function fire(n) {
+    for (let k = 0; k < n; k++) {
+      let y; do { y = (rnd() * 2 - 1) * Y; } while (rnd() > I(y));
+      hits.push([y, rnd()]);
+      bins[Math.min(NB - 1, Math.floor((y + Y) / (2 * Y) * NB))]++;
+    }
+    document.getElementById('count').textContent = hits.length + ' electrons';
+    drawScreen(); plot.draw();
+  }
+  const sc = document.getElementById('screen'), sx = sc.getContext('2d');
+  function drawScreen() {
+    const dpr = devicePixelRatio || 1, r = sc.getBoundingClientRect();
+    sc.width = r.width * dpr; sc.height = r.height * dpr; sx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    sx.fillStyle = '#111'; sx.fillRect(0, 0, r.width, r.height); sx.fillStyle = '#7fe07f';
+    const l = plot.opt.pad.l, w = r.width - l - plot.opt.pad.r;
+    hits.forEach(([y, z]) => sx.fillRect(l + (y + Y) / (2 * Y) * w, 4 + z * (r.height - 8), 1.6, 1.6));
+  }
+  const rec = new SimKit.Recorder('tb', [{ key: 'x' }], 'clr');
+  const plot = new SimKit.Plot(document.getElementById('c'), {
+    xmin: -Y, xmax: Y, ymin: 0, ymax: 1.1, xstep: 100, xminor: 10, yLabels: false, xdec: 1,
+    xlabel: 'position on screen y (µm)', ylabel: 'counts', readoutId: 'rd', xUnit: 'µm',
+    onDraw: P => {
+      const m = Math.max(1, ...bins), ctx = P.ctx; ctx.fillStyle = 'rgba(29,95,168,.45)';
+      bins.forEach((b, i) => { if (!b) return; const x0 = -Y + 2 * Y * i / NB, x1 = x0 + 2 * Y / NB;
+        ctx.fillRect(P.X(x0), P.Y(b / m), P.X(x1) - P.X(x0), P.Y(0) - P.Y(b / m)); });
+      if (showCurve) P.line(I, '#b4531c', 2, null, 1500);
+    },
+    onRecord: x => rec.add({ x: x.toFixed(1) }),
+  });
+  document.getElementById('clr').addEventListener('click', () => plot.clearMarks());
+  document.getElementById('rec').onclick = () => plot.record();
+  document.getElementById('f100').onclick = () => fire(100);
+  document.getElementById('f1000').onclick = () => fire(1000);
+  const cb = document.getElementById('curve');
+  cb.onclick = () => { showCurve = !showCurve; cb.setAttribute('aria-pressed', showCurve); plot.draw(); };
+  addEventListener('resize', drawScreen);
+  drawScreen();
+})();
+</script></body></html>

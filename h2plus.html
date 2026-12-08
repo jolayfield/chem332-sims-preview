@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex"><title>H2+ and the secular determinant</title>
+<link rel="stylesheet" href="lib/simkit.css">
+<style>.det{font-size:16px;line-height:1.9}.det td{padding:0 10px;text-align:center}.bar{border-left:2px solid #333;border-right:2px solid #333}</style></head>
+<body><div class="wrap">
+  <div class="top"><div class="title">LCAO treatment of H<sub>2</sub><sup>+</sup>: matrix elements at one bond length</div><div class="ver" id="ver"></div></div>
+  <div class="given">The trial function is &psi; = c<sub>A</sub>1s<sub>A</sub> + c<sub>B</sub>1s<sub>B</sub>. The nuclei are held at R = <b id="R"></b>. Energies include the nuclear repulsion e&sup2;/4&pi;&epsilon;<sub>0</sub>R.</div>
+  <canvas id="c" class="plot short" aria-label="The two 1s orbitals and their sum and difference along the bond axis"></canvas>
+  <div class="row">
+    <button id="bp" type="button" aria-pressed="true">Show 1s<sub>A</sub> + 1s<sub>B</sub></button>
+    <button id="bm" type="button" aria-pressed="false">Show 1s<sub>A</sub> &minus; 1s<sub>B</sub></button>
+  </div>
+  <div class="row panel">
+    <table class="data"><thead><tr><th>Quantity at this R</th><th>Value</th></tr></thead><tbody>
+      <tr><td style="text-align:left">Overlap S<sub>AB</sub></td><td id="S"></td></tr>
+      <tr><td style="text-align:left">H<sub>AA</sub> = H<sub>BB</sub></td><td id="Haa"></td></tr>
+      <tr><td style="text-align:left">H<sub>AB</sub> = H<sub>BA</sub></td><td id="Hab"></td></tr>
+      <tr><td style="text-align:left">E(1s) of an isolated H atom</td><td>&minus;13.606 eV</td></tr></tbody></table>
+    <span class="spacer"></span>
+    <table class="det"><tr><td rowspan="2">det</td><td class="bar" style="border-right:0">H<sub>AA</sub> &minus; E</td><td style="border-right:2px solid #333">H<sub>AB</sub> &minus; E S<sub>AB</sub></td><td rowspan="2">= 0</td></tr>
+      <tr><td class="bar" style="border-right:0">H<sub>AB</sub> &minus; E S<sub>AB</sub></td><td style="border-right:2px solid #333">H<sub>AA</sub> &minus; E</td></tr></table>
+  </div>
+  <div id="curve" hidden><canvas id="ce" class="plot short" aria-label="Bonding and antibonding energies against R"></canvas></div>
+  <div class="help">Solve the 2 &times; 2 secular determinant with these values. Energies are in eV; 1 bohr = 52.92 pm.</div>
+</div>
+<script src="lib/simkit.js"></script>
+<script>
+(async () => {
+  const { p } = await SimKit.load('h2plus');
+  const Eh = 27.211386, R = p.R;
+  const ints = R => { const S = Math.exp(-R) * (1 + R + R * R / 3), J = -(1 / R) * (1 - (1 + R) * Math.exp(-2 * R)), K = -(1 + R) * Math.exp(-R);
+    const Haa = -0.5 + J + 1 / R, Hab = -0.5 * S + K + S / R; return { S, Haa, Hab }; };
+  const I = ints(R);
+  document.getElementById('R').textContent = `${R.toFixed(2)} bohr (${(R * 52.918).toFixed(1)} pm)`;
+  document.getElementById('S').textContent = I.S.toFixed(4);
+  document.getElementById('Haa').textContent = (I.Haa * Eh).toFixed(3) + ' eV';
+  document.getElementById('Hab').textContent = (I.Hab * Eh).toFixed(3) + ' eV';
+  let sp = true, sm = false;
+  const o = z => Math.exp(-Math.abs(z)) / Math.sqrt(Math.PI);
+  const pl = new SimKit.Plot(document.getElementById('c'), {
+    xmin: -R / 2 - 3, xmax: R / 2 + 3, ymin: -0.7, ymax: 0.9, xstep: 1, xminor: 0.25, ystep: 0, yLabels: false, readX: false, zeroLine: true,
+    xlabel: 'position along the bond axis (bohr)', ylabel: 'ψ',
+    onDraw: P => {
+      P.line(z => o(z + R / 2), '#999', 1.2, [4, 3]); P.line(z => o(z - R / 2), '#999', 1.2, [4, 3]);
+      if (sp) P.line(z => (o(z + R / 2) + o(z - R / 2)) / Math.sqrt(2 + 2 * I.S), '#1d5fa8', 2.2);
+      if (sm) P.line(z => (o(z + R / 2) - o(z - R / 2)) / Math.sqrt(2 - 2 * I.S), '#b4531c', 2.2);
+      [-R / 2, R / 2].forEach(z => { P.ctx.fillStyle = '#333'; P.ctx.beginPath(); P.ctx.arc(P.X(z), P.Y(0), 5, 0, 7); P.ctx.fill(); });
+    },
+  });
+  const tog = (id, f) => { const b = document.getElementById(id); b.onclick = () => { b.setAttribute('aria-pressed', f()); pl.draw(); }; };
+  tog('bp', () => (sp = !sp)); tog('bm', () => (sm = !sm));
+  if (SimKit.explore) {
+    document.getElementById('curve').hidden = false;
+    new SimKit.Plot(document.getElementById('ce'), {
+      xmin: 0.5, xmax: 8, ymin: -16, ymax: -8, xstep: 1, xminor: 0.25, ystep: 2, yminor: 0.5, xdec: 2, ydec: 2, readY: true,
+      xlabel: 'R (bohr)', ylabel: 'E (eV)',
+      onDraw: P => { const Ep = r => { const q = ints(r); return Eh * (q.Haa + q.Hab) / (1 + q.S); }, Em = r => { const q = ints(r); return Eh * (q.Haa - q.Hab) / (1 - q.S); };
+        P.line(Ep, '#1d5fa8', 2); P.line(Em, '#b4531c', 2); P.line([[0.5, -13.606], [8, -13.606]], '#999', 1, [4, 3]); },
+    });
+  }
+})();
+</script></body></html>

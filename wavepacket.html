@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex"><title>Wave packet and uncertainty</title>
+<link rel="stylesheet" href="lib/simkit.css"></head>
+<body><div class="wrap">
+  <div class="top"><div class="title">Building an electron wave packet from plane waves</div><div class="ver" id="ver"></div></div>
+  <div class="given">The packet is a sum of plane waves with a Gaussian spread of wave numbers. Add components with the slider.</div>
+  <canvas id="cx" class="plot" aria-label="Position-space wave packet"></canvas>
+  <div class="row">
+    <span class="readout" id="rd" aria-live="polite">x = --</span>
+    <button id="rec" type="button">Record point</button><button id="clr" type="button">Clear</button>
+    <span class="spacer"></span>
+    <label>Plane waves: <input id="N" type="range" min="1" max="61" step="2" value="61"> <span id="Nv">61</span></label>
+  </div>
+  <canvas id="ck" class="plot short" aria-label="Momentum distribution and the plane-wave components"></canvas>
+  <div class="row">
+    <button id="re" type="button" aria-pressed="true">Show Re &psi;</button>
+    <button id="pr" type="button" aria-pressed="true">Show |&psi;|&sup2;</button>
+  </div>
+  <div class="row"><table class="data"><thead><tr><th>#</th><th>x (nm)</th><th>|&psi;|&sup2;</th></tr></thead><tbody id="tb"></tbody></table></div>
+  <div class="help">The cursor on the top plot reads position (0.001 nm) and height (0.001). |&psi;|&sup2; is scaled to 1 at its peak. Click or press Enter to record a point.</div>
+</div>
+<script src="lib/simkit.js"></script>
+<script>
+(async () => {
+  const { p } = await SimKit.load('wavepacket');
+  const sx = p.sx, sk = 1 / (2 * sx), k0 = 2.2 / sx;
+  let N = 61, showRe = true, showP = true;
+  const comps = () => { const out = []; for (let j = 0; j < N; j++) {
+      const k = N === 1 ? k0 : k0 + (j / (N - 1) - 0.5) * 10 * sk;
+      out.push([k, Math.exp(-((k - k0) ** 2) / (4 * sk * sk))]); } return out; };
+  let C = comps();
+  function psi(x) { let re = 0, im = 0, s = 0;
+    for (const [k, w] of C) { re += w * Math.cos(k * x); im += w * Math.sin(k * x); s += w; }
+    return [re / s, im / s]; }
+  const nice = v => { const e = Math.pow(10, Math.floor(Math.log10(v))); const m = v / e; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * e; };
+  const X = Math.ceil(5 * sx * 10) / 10, step = nice(X / 3);
+  const rec = new SimKit.Recorder('tb', [{ key: 'x' }, { key: 'y' }], 'clr');
+  const px = new SimKit.Plot(document.getElementById('cx'), {
+    xmin: -X, xmax: X, ymin: -1.1, ymax: 1.1, xstep: step, xminor: step / 5, ystep: 0.5, yminor: 0.1,
+    xdec: 3, ydec: 3, readY: true, zeroLine: true, xlabel: 'x (nm)', ylabel: 'ψ,  |ψ|²',
+    readoutId: 'rd', xUnit: 'nm',
+    onDraw: P => {
+      if (showRe) P.line(x => psi(x)[0], '#1d5fa8', 1.5, null, 1200);
+      if (showP) P.line(x => { const [a, b] = psi(x); return a * a + b * b; }, '#b4531c', 2.5, null, 1200);
+    },
+    onRecord: (x, y) => rec.add({ x: x.toFixed(3), y: y.toFixed(3) }),
+  });
+  const K = 5.5 * sk;
+  const pk = new SimKit.Plot(document.getElementById('ck'), {
+    xmin: k0 - K, xmax: k0 + K, ymin: 0, ymax: 1.15, xstep: nice(K / 2), xminor: nice(K / 2) / 5,
+    yLabels: false, xdec: 2, xlabel: 'wave number k (nm⁻¹)', ylabel: '|φ(k)|²',
+    onDraw: P => {
+      P.line(k => Math.exp(-((k - k0) ** 2) / (2 * sk * sk)), '#7a3fa0', 2, [5, 4]);
+      for (const [k, w] of C) P.line([[k, 0], [k, w * w]], '#2a7a3b', 2);
+    },
+  });
+  document.getElementById('clr').addEventListener('click', () => px.clearMarks());
+  document.getElementById('rec').onclick = () => px.record();
+  const n = document.getElementById('N');
+  n.oninput = () => { N = +n.value; document.getElementById('Nv').textContent = N; C = comps(); px.draw(); pk.draw(); };
+  const tog = (id, f) => { const b = document.getElementById(id); b.onclick = () => { const s = f(); b.setAttribute('aria-pressed', s); px.draw(); }; };
+  tog('re', () => (showRe = !showRe)); tog('pr', () => (showP = !showP));
+})();
+</script></body></html>

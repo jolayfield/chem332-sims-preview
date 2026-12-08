@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex"><title>Microstates and term symbols</title>
+<link rel="stylesheet" href="lib/simkit.css">
+<style>#grid td.cell{cursor:pointer;min-width:44px;text-align:center}#grid td.cell:hover{background:#eef3fb}
+#grid td.zero{color:#bbb;cursor:default}#grid td.cell.zero:hover{background:none}#msg{font-weight:600}</style></head>
+<body><div class="wrap">
+  <div class="top"><div class="title">From microstates to term symbols</div><div class="ver" id="ver"></div></div>
+  <div class="given">Electron configuration (open subshells only): <b id="cfg"></b>. The table counts every allowed microstate by its total M<sub>L</sub> and M<sub>S</sub>.</div>
+  <div class="row"><span class="readout" id="tot"></span><span class="spacer"></span>
+    <button id="list" type="button" aria-pressed="false">Show microstate list</button><button id="reset" type="button">Start over</button></div>
+  <div class="row panel" style="overflow-x:auto"><table class="data" id="grid"></table></div>
+  <div class="row"><span id="msg" aria-live="polite">Click the cell with the largest M<sub>L</sub>, and for that M<sub>L</sub> the largest M<sub>S</sub>, to extract a term.</span></div>
+  <div class="row"><table class="data"><thead><tr><th>#</th><th>Term</th><th>L</th><th>S</th><th>Microstates</th></tr></thead><tbody id="tb"></tbody></table></div>
+  <div class="row" id="ml" hidden><div class="panel mono" id="mlist" style="max-height:200px;overflow:auto;font-size:12px;white-space:pre"></div></div>
+  <div class="help">Extracting a term with quantum numbers L and S removes one microstate from every cell with |M<sub>L</sub>| &le; L and |M<sub>S</sub>| &le; S. Repeat until the table is empty.</div>
+</div>
+<script src="lib/simkit.js"></script>
+<script>
+(async () => {
+  const { p } = await SimKit.load('termsymbols');
+  const LET = 'SPDFGHIK', lval = { s: 0, p: 1, d: 2, f: 3 };
+  const shells = [...p.config.matchAll(/([spdf])(\d+)/g)].map(m => ({ l: lval[m[1]], n: +m[2], name: m[1] }));
+  const sup = n => String(n).split('').map(d => '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]).join('');
+  const prefix = { s: 'n', p: 'n', d: 'n', f: 'n' };
+  document.getElementById('cfg').textContent = shells.map(s => s.name + sup(s.n)).join(' ');
+  function combos(arr, k) { const out = []; const rec = (st, cur) => { if (cur.length === k) { out.push(cur.slice()); return; } for (let i = st; i < arr.length; i++) { cur.push(arr[i]); rec(i + 1, cur); cur.pop(); } }; rec(0, []); return out; }
+  let micro = [[]];
+  shells.forEach(sh => { const so = []; for (let m = sh.l; m >= -sh.l; m--) { so.push([m, 0.5, sh.name]); so.push([m, -0.5, sh.name]); }
+    const cs = combos(so, sh.n); const next = []; micro.forEach(a => cs.forEach(c => next.push(a.concat(c)))); micro = next; });
+  const MLmax = Math.max(...micro.map(m => m.reduce((s, e) => s + e[0], 0)));
+  const MSmax = Math.max(...micro.map(m => m.reduce((s, e) => s + e[1], 0)));
+  const MLs = []; for (let x = MLmax; x >= -MLmax; x--) MLs.push(x);
+  const MSs = []; for (let x = MSmax; x >= -MSmax - 1e-9; x -= 1) MSs.push(+x.toFixed(1));
+  const key = (a, b) => a + ',' + b;
+  let cnt, terms;
+  const fr = x => Number.isInteger(x) ? String(x) : (x > 0 ? '' : '−') + Math.abs(2 * x) + '/2';
+  function init() { cnt = {}; MLs.forEach(a => MSs.forEach(b => cnt[key(a, b)] = 0));
+    micro.forEach(m => { const a = m.reduce((s, e) => s + e[0], 0), b = +m.reduce((s, e) => s + e[1], 0).toFixed(1); cnt[key(a, b)]++; }); terms = []; render(); }
+  function render() {
+    const g = document.getElementById('grid');
+    g.innerHTML = '<thead><tr><th>M<sub>L</sub> \\ M<sub>S</sub></th>' + MSs.map(b => `<th>${fr(b)}</th>`).join('') + '</tr></thead><tbody>' +
+      MLs.map(a => `<tr><th>${a}</th>` + MSs.map(b => { const c = cnt[key(a, b)]; return `<td class="cell ${c ? '' : 'zero'}" data-a="${a}" data-b="${b}" tabindex="${c ? 0 : -1}">${c}</td>`; }).join('') + '</tr>').join('') + '</tbody>';
+    g.querySelectorAll('td.cell').forEach(td => { const go = () => pick(+td.dataset.a, +td.dataset.b); td.onclick = go; td.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; });
+    const left = Object.values(cnt).reduce((s, c) => s + c, 0);
+    document.getElementById('tot').textContent = `Microstates: ${micro.length} total, ${left} not yet assigned to a term`;
+    document.getElementById('tb').innerHTML = terms.length ? terms.map((t, i) => `<tr><td>${i + 1}</td><td>${sup(2 * t.S + 1)}${LET[t.L]}</td><td>${t.L}</td><td>${fr(t.S)}</td><td>${(2 * t.L + 1) * (2 * t.S + 1)}</td></tr>`).join('') : '<tr><td colspan="5" style="text-align:center;color:#888">No terms extracted yet</td></tr>';
+  }
+  function pick(a, b) {
+    const msg = document.getElementById('msg');
+    if (!cnt[key(a, b)]) return;
+    const amax = Math.max(...MLs.filter(x => MSs.some(y => cnt[key(x, y)] > 0)));
+    const bmax = Math.max(...MSs.filter(y => cnt[key(amax, y)] > 0));
+    if (a !== amax || b !== bmax) { msg.textContent = `Not that cell: the largest remaining M_L is ${amax}, and for it the largest M_S is ${fr(bmax)}.`; return; }
+    for (let x = -a; x <= a; x++) for (let y = -b; y <= b + 1e-9; y += 1) cnt[key(x, +y.toFixed(1))]--;
+    terms.push({ L: a, S: b });
+    msg.textContent = `Extracted a term with L = ${a}, S = ${fr(b)}.`;
+    render();
+  }
+  document.getElementById('reset').onclick = () => { init(); document.getElementById('msg').textContent = 'Started over.'; };
+  const lb = document.getElementById('list');
+  lb.onclick = () => { const on = lb.getAttribute('aria-pressed') !== 'true'; lb.setAttribute('aria-pressed', on); document.getElementById('ml').hidden = !on;
+    document.getElementById('mlist').textContent = micro.map((m, i) => `${String(i + 1).padStart(3)}  ` + m.map(e => `${e[2]}(${e[0] >= 0 ? '+' : ''}${e[0]}${e[1] > 0 ? '↑' : '↓'})`).join(' ')).join('\n'); };
+  init();
+})();
+</script></body></html>

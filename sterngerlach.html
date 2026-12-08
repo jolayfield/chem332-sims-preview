@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex"><title>Sequential Stern-Gerlach measurements</title>
+<link rel="stylesheet" href="lib/simkit.css">
+<style>#c{display:block;width:100%;height:240px;background:#fff;border:1px solid var(--line);border-radius:6px}</style></head>
+<body><div class="wrap">
+  <div class="top"><div class="title">Spin-1/2 atoms through two Stern-Gerlach magnets</div><div class="ver" id="ver"></div></div>
+  <div class="given">Magnet 1 measures S<sub>z</sub> and passes only the spin-up beam. Magnet 2 is tilted from the z axis by an angle that is not shown.</div>
+  <canvas id="c" aria-label="Oven, magnet 1 along z, magnet 2 tilted, and two detectors with counts"></canvas>
+  <div class="row">
+    <button id="f1" type="button">Send 1 atom</button><button id="f100" type="button">Send 100</button>
+    <button id="f1000" type="button">Send 1000</button><button id="reset" type="button">Reset counts</button>
+    <span class="spacer"></span>
+    <label id="explore" hidden>Tilt <input id="ang" type="range" min="0" max="180" step="5"> <span id="angv"></span></label>
+  </div>
+  <div class="row"><table class="data"><thead><tr><th>Detector</th><th>Count</th></tr></thead>
+    <tbody><tr><td>Magnet 2, up (+)</td><td id="nu">0</td></tr><tr><td>Magnet 2, down (&minus;)</td><td id="nd">0</td></tr><tr><td>Blocked after magnet 1</td><td id="nb">0</td></tr></tbody></table></div>
+  <div class="help">Each atom leaving the oven has a random spin. The counts accumulate until you reset them.</div>
+</div>
+<script src="lib/simkit.js"></script>
+<script>
+(async () => {
+  const { v, p } = await SimKit.load('sterngerlach');
+  let theta = p.theta, nu = 0, nd = 0, nb = 0, last = null;
+  const rnd = SimKit.rng(7000 + v);
+  const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+  function send(n) {
+    for (let i = 0; i < n; i++) {
+      if (rnd() < 0.5) { nb++; last = 'b'; continue; }
+      const pu = Math.cos(theta * Math.PI / 360) ** 2;
+      if (rnd() < pu) { nu++; last = 'u'; } else { nd++; last = 'd'; }
+    }
+    draw();
+  }
+  function magnet(x, y, w, h, label, tilt) {
+    ctx.save(); ctx.translate(x + w / 2, y + h / 2); if (tilt) ctx.rotate(-tilt * Math.PI / 180);
+    ctx.fillStyle = '#e9e4da'; ctx.strokeStyle = '#555'; ctx.lineWidth = 1.5;
+    ctx.fillRect(-w / 2, -h / 2, w, h); ctx.strokeRect(-w / 2, -h / 2, w, h);
+    ctx.fillStyle = '#c33'; ctx.fillRect(-w / 2, -h / 2, w, 10); ctx.fillStyle = '#36c'; ctx.fillRect(-w / 2, h / 2 - 10, w, 10);
+    ctx.restore();
+    ctx.fillStyle = '#333'; ctx.font = '13px system-ui'; ctx.textAlign = 'center'; ctx.fillText(label, x + w / 2, y + h + 18);
+  }
+  function draw() {
+    const dpr = devicePixelRatio || 1, r = cv.getBoundingClientRect();
+    cv.width = r.width * dpr; cv.height = r.height * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const W = r.width, cy = 110;
+    ctx.clearRect(0, 0, W, r.height);
+    ctx.fillStyle = '#555'; ctx.fillRect(10, cy - 18, 46, 36); ctx.fillStyle = '#fff'; ctx.font = '12px system-ui'; ctx.textAlign = 'center'; ctx.fillText('oven', 33, cy + 4);
+    const m1 = W * 0.22, m2 = W * 0.58;
+    ctx.strokeStyle = '#999'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(56, cy); ctx.lineTo(m1, cy); ctx.stroke();
+    magnet(m1, cy - 35, 80, 70, 'Magnet 1 (z)', 0);
+    ctx.strokeStyle = last === 'b' ? '#c33' : '#bbb';
+    ctx.beginPath(); ctx.moveTo(m1 + 80, cy); ctx.lineTo(m1 + 140, cy + 40); ctx.stroke();
+    ctx.fillStyle = '#333'; ctx.fillRect(m1 + 138, cy + 32, 8, 18);
+    ctx.strokeStyle = '#999';
+    ctx.beginPath(); ctx.moveTo(m1 + 80, cy); ctx.lineTo(m1 + 130, cy - 30); ctx.lineTo(m2, cy - 30); ctx.stroke();
+    magnet(m2, cy - 65, 80, 70, SimKit.explore ? `Magnet 2 (${theta}°)` : 'Magnet 2 (tilted)', SimKit.explore ? theta : 0);
+    const dx = W - 70;
+    ctx.strokeStyle = last === 'u' ? '#2a7a3b' : '#bbb'; ctx.beginPath(); ctx.moveTo(m2 + 80, cy - 30); ctx.lineTo(dx, cy - 75); ctx.stroke();
+    ctx.strokeStyle = last === 'd' ? '#2a7a3b' : '#bbb'; ctx.beginPath(); ctx.moveTo(m2 + 80, cy - 30); ctx.lineTo(dx, cy + 15); ctx.stroke();
+    ctx.fillStyle = '#1f2328'; ctx.fillRect(dx, cy - 92, 12, 34); ctx.fillRect(dx, cy - 2, 12, 34);
+    ctx.font = '14px system-ui'; ctx.textAlign = 'left';
+    ctx.fillText('+ : ' + nu, dx - 10, cy - 100); ctx.fillText('− : ' + nd, dx - 10, cy + 50);
+    document.getElementById('nu').textContent = nu; document.getElementById('nd').textContent = nd; document.getElementById('nb').textContent = nb;
+  }
+  document.getElementById('f1').onclick = () => send(1);
+  document.getElementById('f100').onclick = () => send(100);
+  document.getElementById('f1000').onclick = () => send(1000);
+  document.getElementById('reset').onclick = () => { nu = nd = nb = 0; last = null; draw(); };
+  if (SimKit.explore) {
+    const e = document.getElementById('explore'), a = document.getElementById('ang');
+    e.hidden = false; a.value = theta; document.getElementById('angv').textContent = theta + '°';
+    a.oninput = () => { theta = +a.value; document.getElementById('angv').textContent = theta + '°'; nu = nd = nb = 0; draw(); };
+  }
+  addEventListener('resize', draw); draw();
+})();
+</script></body></html>

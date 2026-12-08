@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex"><title>Quantum harmonic oscillator</title>
+<link rel="stylesheet" href="lib/simkit.css"></head>
+<body><div class="wrap">
+  <div class="top"><div class="title">A vibrating diatomic molecule as a harmonic oscillator</div><div class="ver" id="ver"></div></div>
+  <div class="given">The plot shows the potential energy against bond displacement and one vibrational eigenstate, drawn on its energy level. The quantum number is not shown.</div>
+  <canvas id="c" class="plot tall" aria-label="Parabolic potential with one wavefunction drawn at its energy level"></canvas>
+  <div class="row">
+    <span class="readout" id="rd" aria-live="polite">x = --</span>
+    <button id="rec" type="button">Record point</button><button id="clr" type="button">Clear</button>
+    <span class="spacer"></span>
+    <button id="pr" type="button" aria-pressed="false">Show |&psi;|&sup2;</button>
+    <button id="cl" type="button" aria-pressed="false">Show classical probability</button>
+  </div>
+  <div class="row"><table class="data"><thead><tr><th>#</th><th>x (pm)</th><th>E (eV)</th></tr></thead><tbody id="tb"></tbody></table></div>
+  <div class="help">The cursor reads displacement x (0.1 pm) and energy E (0.001 eV). Click or press Enter to record a point.</div>
+</div>
+<script src="lib/simkit.js"></script>
+<script>
+(async () => {
+  const { p } = await SimKit.load('oscillator');
+  const c = 2.99792458e10, hbar = 1.054571817e-34, eV = 1.602176634e-19, amu = 1.66053907e-27;
+  const mu = p.mu * amu, w = 2 * Math.PI * c * p.w, k = mu * w * w;
+  const hw = hbar * w / eV, E = (p.v + 0.5) * hw;              // eV
+  const xtp = Math.sqrt(2 * E * eV / k) * 1e12;                // pm
+  const alpha = Math.sqrt(hbar / (mu * w)) * 1e12;             // pm
+  const V = x => 0.5 * k * (x * 1e-12) ** 2 / eV;
+  function herm(n, z) { let h0 = 1, h1 = 2 * z; if (n === 0) return h0; for (let i = 1; i < n; i++) { const h2 = 2 * z * h1 - 2 * i * h0; h0 = h1; h1 = h2; } return h1; }
+  let fact = 1; for (let i = 2; i <= p.v; i++) fact *= i;
+  const N = 1 / Math.sqrt(Math.pow(2, p.v) * fact * Math.sqrt(Math.PI));
+  const psi = z => N * herm(p.v, z) * Math.exp(-z * z / 2);
+  let mx = 0; for (let z = -8; z < 8; z += 0.01) mx = Math.max(mx, Math.abs(psi(z)));
+  const amp = 0.42 * hw / mx;
+  let showP = false, showCl = false;
+  const X = Math.max(1.7 * xtp, 3 * alpha);
+  const nice = v => { const e = Math.pow(10, Math.floor(Math.log10(v))); const m = v / e; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * e; };
+  const ymax = E + 1.1 * hw, xs = nice(X / 3), ys = nice(ymax / 5);
+  const rec = new SimKit.Recorder('tb', [{ key: 'x' }, { key: 'y' }], 'clr');
+  const plot = new SimKit.Plot(document.getElementById('c'), {
+    xmin: -X, xmax: X, ymin: 0, ymax, xstep: xs, xminor: xs / 5, ystep: ys, yminor: ys / 5,
+    xdec: 1, ydec: 3, readY: true, xlabel: 'displacement from equilibrium x (pm)', ylabel: 'energy (eV)',
+    readoutId: 'rd', xUnit: 'pm', yUnit: 'eV',
+    onDraw: P => {
+      P.line(V, '#444', 2, null, 600);
+      P.line([[-X, E], [X, E]], '#aaa', 1, [4, 4]);
+      if (showP) P.line(x => E + amp * mx * psi(x / alpha) ** 2 / mx * 1.6, '#b4531c', 2, null, 1200);
+      else P.line(x => E + amp * psi(x / alpha), '#1d5fa8', 2.2, null, 1200);
+      if (showCl) P.line(x => Math.abs(x) < xtp * 0.999 ? E + Math.min(0.9 * hw, 0.15 * hw * xtp / Math.sqrt(xtp * xtp - x * x)) : NaN, '#2a7a3b', 1.8, [6, 3], 1200);
+    },
+    onRecord: (x, y) => rec.add({ x: x.toFixed(1), y: y.toFixed(3) }),
+  });
+  document.getElementById('clr').addEventListener('click', () => plot.clearMarks());
+  document.getElementById('rec').onclick = () => plot.record();
+  const tog = (id, f) => { const b = document.getElementById(id); b.onclick = () => { b.setAttribute('aria-pressed', f()); plot.draw(); }; };
+  tog('pr', () => (showP = !showP)); tog('cl', () => (showCl = !showCl));
+})();
+</script></body></html>

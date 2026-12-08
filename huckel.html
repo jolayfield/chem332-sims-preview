@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex"><title>Hückel molecular orbitals</title>
+<link rel="stylesheet" href="lib/simkit.css">
+<style>.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}@media(max-width:600px){.two{grid-template-columns:1fr}}
+#mol{display:block;width:100%;height:300px;background:#fff;border:1px solid var(--line);border-radius:6px}
+table.mat{border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}table.mat td{padding:1px 5px;text-align:center}</style></head>
+<body><div class="wrap">
+  <div class="top"><div class="title">Hückel &pi; molecular orbitals</div><div class="ver" id="ver"></div></div>
+  <div class="given">Molecule: <b id="name"></b>, with <b id="ne"></b> &pi; electrons. Energies are E = &alpha; + x&beta;, where &beta; &lt; 0, so levels with x &gt; 0 are bonding.</div>
+  <div class="two">
+    <canvas id="lv" class="plot" aria-label="Hückel energy levels on an x scale"></canvas>
+    <canvas id="mol" aria-label="Carbon framework of the molecule with the selected molecular orbital"></canvas>
+  </div>
+  <div class="row">
+    <span class="readout" id="rd" aria-live="polite">x = --</span>
+    <button id="rec" type="button">Record level</button><button id="clr" type="button">Clear</button>
+    <span class="spacer"></span>
+    <label>Show orbital <select id="mo"></select></label>
+  </div>
+  <div class="row">
+    <table class="data"><thead><tr><th>#</th><th>x</th></tr></thead><tbody id="tb"></tbody></table>
+    <span class="spacer"></span>
+    <div class="panel"><div style="font-size:13px;margin-bottom:4px">Hückel matrix (H &minus; &alpha;)/&beta;</div><table class="mat mono" id="mat"></table></div>
+  </div>
+  <div class="help">Move the pointer over the level diagram to read x; click or press Enter to record it. Circle size shows the coefficient on each carbon; color shows the sign.</div>
+</div>
+<script src="lib/simkit.js"></script>
+<script>
+(async () => {
+  const { p } = await SimKit.load('huckel');
+  const chain = n => ({ n, ring: false, e: [...Array(n - 1)].map((_, i) => [i, i + 1]) });
+  const ring = n => ({ n, ring: true, e: [...Array(n)].map((_, i) => [i, (i + 1) % n]) });
+  const M = {
+    'ethylene': ['ethylene', chain(2), 2], 'allyl+': ['allyl cation', chain(3), 2], 'butadiene': ['1,3-butadiene', chain(4), 4],
+    'cyclobutadiene': ['cyclobutadiene', ring(4), 4], 'cp-': ['cyclopentadienyl anion', ring(5), 6], 'benzene': ['benzene', ring(6), 6],
+    'hexatriene': ['1,3,5-hexatriene', chain(6), 6], 'tropylium': ['tropylium cation', ring(7), 6], 'cyclopropenyl+': ['cyclopropenyl cation', ring(3), 2],
+    'octatetraene': ['1,3,5,7-octatetraene', chain(8), 8], 'cp+': ['cyclopentadienyl cation', ring(5), 4],
+  };
+  const [name, G, ne] = M[p.mol];
+  document.getElementById('name').textContent = name;
+  document.getElementById('ne').textContent = ne;
+  const n = G.n, A = [...Array(n)].map(() => Array(n).fill(0));
+  G.e.forEach(([i, j]) => { A[i][j] = 1; A[j][i] = 1; });
+  // Jacobi eigenvalue method for the symmetric adjacency matrix
+  function jacobi(S) {
+    const a = S.map(r => r.slice()), V = a.map((r, i) => r.map((_, j) => (i === j ? 1 : 0)));
+    for (let sweep = 0; sweep < 100; sweep++) {
+      let off = 0; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) off += a[i][j] ** 2;
+      if (off < 1e-20) break;
+      for (let p_ = 0; p_ < n; p_++) for (let q = p_ + 1; q < n; q++) {
+        if (Math.abs(a[p_][q]) < 1e-15) continue;
+        const th = 0.5 * Math.atan2(2 * a[p_][q], a[q][q] - a[p_][p_]), c = Math.cos(th), s = Math.sin(th);
+        for (let k = 0; k < n; k++) { const akp = a[k][p_], akq = a[k][q]; a[k][p_] = c * akp - s * akq; a[k][q] = s * akp + c * akq; }
+        for (let k = 0; k < n; k++) { const apk = a[p_][k], aqk = a[q][k]; a[p_][k] = c * apk - s * aqk; a[q][k] = s * apk + c * aqk; }
+        for (let k = 0; k < n; k++) { const vkp = V[k][p_], vkq = V[k][q]; V[k][p_] = c * vkp - s * vkq; V[k][q] = s * vkp + c * vkq; }
+      }
+    }
+    return a.map((r, i) => ({ x: r[i], c: V.map(row => row[i]) })).sort((u, v) => v.x - u.x);
+  }
+  const L = jacobi(A);
+  // electrons fill from the most bonding level; degenerate partly filled sets follow Hund's rule
+  const occ = Array(n).fill(0); let left = ne, i = 0;
+  while (left > 0 && i < n) {
+    let j = i; while (j + 1 < n && Math.abs(L[j + 1].x - L[i].x) < 1e-6) j++;
+    const g = j - i + 1, put = Math.min(left, 2 * g);
+    for (let k = 0; k < put; k++) occ[i + (k % g)]++;
+    left -= put; i = j + 1;
+  }
+  // matrix display
+  document.getElementById('mat').innerHTML = A.map((r, i) => '<tr>' + r.map((v, j) => `<td>${i === j ? 'x' : v}</td>`).join('') + '</tr>').join('')
+    .replace(/<td>x<\/td>/g, '<td>0</td>');
+  // level diagram: levels drawn as bars, degenerate levels side by side
+  const groups = []; L.forEach((l, k) => { const gp = groups.find(g => Math.abs(g.x - l.x) < 1e-6); gp ? gp.k.push(k) : groups.push({ x: l.x, k: [k] }); });
+  let sel = 0;
+  const rec = new SimKit.Recorder('tb', [{ key: 'x' }], 'clr');
+  const lv = new SimKit.Plot(document.getElementById('lv'), {
+    xmin: 0, xmax: 1, ymin: -2.4, ymax: 2.4, xstep: 0, ystep: 0.5, yminor: 0.1, xLabels: false, readX: false, readY: true, ydec: 3, yName: 'x',
+    readoutId: 'rd', ylabel: 'x  (E = α + xβ)', zeroLine: true,
+    onDraw: P => {
+      const c = P.ctx;
+      groups.forEach(g => {
+        const m = g.k.length, w = 0.5 / m;
+        g.k.forEach((k, t) => {
+          const x0 = 0.25 + t * w + 0.04, x1 = 0.25 + (t + 1) * w - 0.04, y = P.Y(g.x);
+          c.strokeStyle = k === sel ? '#b4531c' : '#1f2328'; c.lineWidth = k === sel ? 3.5 : 2.5;
+          c.beginPath(); c.moveTo(P.X(x0), y); c.lineTo(P.X(x1), y); c.stroke();
+          const xm = P.X((x0 + x1) / 2);
+          c.font = '16px system-ui'; c.fillStyle = '#1d5fa8'; c.textAlign = 'center';
+          if (occ[k] >= 1) c.fillText('↑', xm - 6, y - 3);
+          if (occ[k] >= 2) c.fillText('↓', xm + 6, y - 3);
+        });
+      });
+      P.text('α', P.X(0.93), P.Y(0) - 4, '#888');
+    },
+    onRecord: (x, y) => rec.add({ x: y.toFixed(3) }),
+  });
+  document.getElementById('clr').addEventListener('click', () => lv.clearMarks());
+  document.getElementById('rec').onclick = () => lv.record();
+  // molecule drawing
+  const mc = document.getElementById('mol'), mx = mc.getContext('2d');
+  const pos = [...Array(n)].map((_, k) => {
+    if (G.ring) { const t = -Math.PI / 2 + 2 * Math.PI * k / n; return [Math.cos(t), Math.sin(t)]; }
+    const s = 2 / Math.max(n - 1, 1); return [-1 + k * s, k % 2 ? -0.35 : 0.35];
+  });
+  const so = document.getElementById('mo');
+  so.innerHTML = L.map((_, k) => `<option value="${k}">ψ${k + 1}</option>`).join('');
+  so.onchange = () => { sel = +so.value; draw(); lv.draw(); };
+  function draw() {
+    const dpr = window.devicePixelRatio || 1, r = mc.getBoundingClientRect();
+    mc.width = r.width * dpr; mc.height = r.height * dpr; mx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const W = r.width, H = r.height, sc = Math.min(W, H) * (G.ring ? 0.32 : 0.8 * W / Math.max(W, H) / (1 + 0.3 * (n > 4)));
+    const P = ([x, y]) => [W / 2 + x * Math.min(sc, W * 0.4), H / 2 + y * Math.min(sc, W * 0.4)];
+    mx.clearRect(0, 0, W, H);
+    mx.strokeStyle = '#555'; mx.lineWidth = 2;
+    G.e.forEach(([a, b]) => { const [x1, y1] = P(pos[a]), [x2, y2] = P(pos[b]); mx.beginPath(); mx.moveTo(x1, y1); mx.lineTo(x2, y2); mx.stroke(); });
+    const cf = L[sel].c, sgn = cf.reduce((s, v) => s + v, 0) < -1e-9 ? -1 : 1;
+    pos.forEach((q, k) => {
+      const [x, y] = P(q), v = sgn * cf[k], rad = 4 + 34 * Math.abs(v);
+      if (Math.abs(v) > 1e-6) { mx.fillStyle = v > 0 ? 'rgba(29,95,168,.55)' : 'rgba(180,83,28,.55)'; mx.beginPath(); mx.arc(x, y, rad, 0, 7); mx.fill(); }
+      mx.fillStyle = '#222'; mx.beginPath(); mx.arc(x, y, 3.5, 0, 7); mx.fill();
+      mx.fillStyle = '#666'; mx.font = '12px system-ui'; mx.fillText(k + 1, x + 8, y - 8);
+    });
+    mx.fillStyle = '#555'; mx.font = '13px system-ui'; mx.fillText('ψ' + (sel + 1) + ': blue = +, orange = −', 8, H - 8);
+  }
+  window.addEventListener('resize', draw); draw();
+})();
+</script></body></html>

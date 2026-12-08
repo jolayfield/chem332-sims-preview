@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex"><title>Measuring energy in a superposition</title>
+<link rel="stylesheet" href="lib/simkit.css"></head>
+<body><div class="wrap">
+  <div class="top"><div class="title">Measuring the energy of a particle in a box</div><div class="ver" id="ver"></div></div>
+  <div class="given">Each run prepares the same state &psi; (a superposition of box eigenstates) and measures its energy once. Energies are in units of E<sub>1</sub> = h&sup2;/8mL&sup2;.</div>
+  <div class="row" style="margin-top:0"><b id="state"></b></div>
+  <canvas id="c" class="plot short" aria-label="The prepared wavefunction, or the eigenstate it collapsed to"></canvas>
+  <div class="row">
+    <button id="m1" type="button">Measure once</button><button id="m100" type="button">Measure 100 times</button>
+    <button id="m1000" type="button">Measure 1000 times</button><button id="reset" type="button">Reset counts</button>
+  </div>
+  <canvas id="h" class="plot short" aria-label="Histogram of measured energies"></canvas>
+  <div class="row"><table class="data"><thead><tr><th>Outcome E / E<sub>1</sub></th><th>Count</th></tr></thead><tbody id="tb"></tbody></table>
+    <span class="readout" id="tot"></span></div>
+  <div class="help">After a single measurement the plot shows the state the particle collapsed to. Repeated runs each start from a freshly prepared &psi;.</div>
+</div>
+<script src="lib/simkit.js"></script>
+<script>
+(async () => {
+  const { v, p } = await SimKit.load('measurement');
+  const norm = Math.sqrt(p.c.reduce((s, c) => s + c * c, 0));
+  const c = p.c.map(x => x / norm), P = c.map(x => x * x);
+  const nmax = 4, counts = new Array(nmax).fill(0);
+  const rnd = SimKit.rng(5000 + v);
+  let collapsed = 0; // 0 = superposition, else n
+  const phi = (n, x) => Math.SQRT2 * Math.sin(n * Math.PI * x);
+  const psi = x => collapsed ? phi(collapsed, x) : c.reduce((s, cn, i) => s + cn * phi(i + 1, x), 0);
+  const plot = new SimKit.Plot(document.getElementById('c'), {
+    xmin: 0, xmax: 1, ymin: -2.4, ymax: 2.4, xstep: 0.25, xminor: 0.05, ystep: 1, zeroLine: true,
+    xdec: 2, readX: false, xlabel: 'x / L', ylabel: 'ψ',
+    onDraw: Q => Q.line(psi, collapsed ? '#2a7a3b' : '#1d5fa8', 2.5),
+  });
+  const hist = new SimKit.Plot(document.getElementById('h'), {
+    xmin: 0, xmax: 17, ymin: 0, ymax: 1.05, xstep: 1, yLabels: false, xdec: 0, readX: false,
+    xlabel: 'measured energy E / E₁', ylabel: 'counts',
+    onDraw: Q => { const m = Math.max(1, ...counts); Q.ctx.fillStyle = 'rgba(29,95,168,.6)';
+      counts.forEach((k, i) => { const E = (i + 1) ** 2; Q.ctx.fillRect(Q.X(E - 0.35), Q.Y(k / m), Q.X(E + 0.35) - Q.X(E - 0.35), Q.Y(0) - Q.Y(k / m)); }); },
+  });
+  function one() { let r = rnd(), n = 0; while (n < P.length - 1 && r > P[n]) { r -= P[n]; n++; } counts[n]++; return n + 1; }
+  function show() {
+    document.getElementById('tb').innerHTML = counts.map((k, i) => `<tr><td>${(i + 1) ** 2}</td><td>${k}</td></tr>`).join('');
+    document.getElementById('tot').textContent = 'Total runs: ' + counts.reduce((a, b) => a + b, 0);
+    document.getElementById('state').textContent = collapsed ? `Collapsed to eigenstate n = ${collapsed}` : 'Prepared state ψ';
+    plot.draw(); hist.draw();
+  }
+  document.getElementById('m1').onclick = () => { collapsed = one(); show(); };
+  document.getElementById('m100').onclick = () => { for (let i = 0; i < 100; i++) one(); collapsed = 0; show(); };
+  document.getElementById('m1000').onclick = () => { for (let i = 0; i < 1000; i++) one(); collapsed = 0; show(); };
+  document.getElementById('reset').onclick = () => { counts.fill(0); collapsed = 0; show(); };
+  show();
+})();
+</script></body></html>

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex"><title>NMR spin-spin coupling</title>
+<link rel="stylesheet" href="lib/simkit.css"></head>
+<body><div class="wrap">
+  <div class="top"><div class="title"><sup>1</sup>H NMR spectrum: chemical shift and spin-spin coupling</div><div class="ver" id="ver"></div></div>
+  <div class="given">Spectrometer frequency: <b id="mhz"></b> for <sup>1</sup>H. Sample: <b id="smp"></b> in CDCl<sub>3</sub> with TMS at 0 ppm.</div>
+  <canvas id="c" class="plot" aria-label="NMR spectrum, intensity against chemical shift in ppm"></canvas>
+  <div class="row">
+    <span class="readout" id="rd" aria-live="polite">x = --</span>
+    <button id="rec" type="button">Record shift</button><button id="clr" type="button">Clear</button>
+    <span class="spacer"></span>
+    <button id="zin" type="button">Zoom in</button><button id="zout" type="button">Zoom out</button><button id="zall" type="button">Full spectrum</button>
+  </div>
+  <div class="row"><table class="data"><thead><tr><th>#</th><th>&delta; (ppm)</th></tr></thead><tbody id="tb"></tbody></table></div>
+  <div class="help">Move the pointer over the spectrum to read the chemical shift; click or press Enter to record it. Zoom in centers on the last recorded point. Shifts are read to 0.0001 ppm.</div>
+</div>
+<script src="lib/simkit.js"></script>
+<script>
+(async () => {
+  const { p } = await SimKit.load('nmr');
+  const MHz = p.MHz, J = p.J / MHz; // J in ppm
+  const names = { ethyl: 'a compound with an isolated CH<sub>3</sub>CH<sub>2</sub>&ndash; group', isopropyl: 'a compound with an isolated (CH<sub>3</sub>)<sub>2</sub>CH&ndash; group', A2X2: 'a compound with an isolated &ndash;CH<sub>2</sub>CH<sub>2</sub>&ndash; group' };
+  document.getElementById('mhz').textContent = MHz + ' MHz';
+  document.getElementById('smp').innerHTML = names[p.pat];
+  const binom = n => { const r = [1]; for (let k = 1; k <= n; k++) r.push(r[k - 1] * (n - k + 1) / k); return r; };
+  // [center, number of protons, number of neighbors]
+  const groups = { ethyl: [[p.dA, 3, 2], [p.dB, 2, 3]], isopropyl: [[p.dA, 6, 1], [p.dB, 1, 6]], A2X2: [[p.dA, 2, 2], [p.dB, 2, 2]] }[p.pat];
+  const lines = [[0, 1.5]]; // TMS
+  groups.forEach(([d, nH, nN]) => { const b = binom(nN), t = b.reduce((s, v) => s + v, 0); b.forEach((c, k) => lines.push([d + (k - nN / 2) * J, nH * c / t])); });
+  let view = { lo: -0.5, hi: 10 }, center = null;
+  const hwPPM = () => { const c = document.getElementById('c').getBoundingClientRect().width || 700; return Math.max(0.3 / MHz, 0.9 * (view.hi - view.lo) / c); };
+  const spec = x => { const g = hwPPM(); let s = 0; lines.forEach(([d, a]) => { s += a * g * g / ((x - d) ** 2 + g * g); }); return s; };
+  const rec = new SimKit.Recorder('tb', [{ key: 'x' }], 'clr');
+  function ticksFor(span) { const t = [5, 2, 1, 0.5, 0.2, 0.1, 0.05, 0.02, 0.01, 0.005, 0.002]; return t.find(s => span / s >= 5 && span / s <= 12) || t[t.length - 1]; }
+  function ymaxFor() { let m = 0; lines.forEach(([d]) => { if (d >= view.lo && d <= view.hi && d > 0.05) m = Math.max(m, spec(d)); }); return (m || 1) * 1.15; }
+  const plot = new SimKit.Plot(document.getElementById('c'), {
+    xmin: view.hi, xmax: view.lo, ymin: 0, ymax: 1, xstep: 1, xminor: 0.2, ystep: 0, yLabels: false, xdec: 4,
+    readoutId: 'rd', xUnit: 'ppm', xName: 'δ', xlabel: 'δ (ppm)', ylabel: 'intensity',
+    onDraw: P => P.line(spec, '#1d5fa8', 1.6, null, 3000),
+    onRecord: x => { center = x; rec.add({ x: x.toFixed(4) }); },
+  });
+  function setView(lo, hi) {
+    view = { lo: Math.max(-0.5, lo), hi: Math.min(10, hi) };
+    const st = ticksFor(view.hi - view.lo);
+    plot.setRange({ xmin: view.hi, xmax: view.lo, xstep: st, xminor: st / 5, ymax: ymaxFor() });
+  }
+  setView(-0.5, 10);
+  const span = () => view.hi - view.lo;
+  document.getElementById('zin').onclick = () => { const c = center ?? (view.lo + view.hi) / 2, s = span() / 4; setView(c - s / 2, c + s / 2); };
+  document.getElementById('zout').onclick = () => { const c = (view.lo + view.hi) / 2, s = Math.min(10.5, span() * 4); setView(c - s / 2, c + s / 2); };
+  document.getElementById('zall').onclick = () => setView(-0.5, 10);
+  document.getElementById('clr').addEventListener('click', () => plot.clearMarks());
+  document.getElementById('rec').onclick = () => plot.record();
+})();
+</script></body></html>

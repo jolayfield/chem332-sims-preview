@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex"><title>Variational method for a two-electron atom</title>
+<link rel="stylesheet" href="lib/simkit.css"></head>
+<body><div class="wrap">
+  <div class="top"><div class="title">Variational energy of a two-electron atom or ion</div><div class="ver" id="ver"></div></div>
+  <div class="given">Trial function: both electrons in a 1s orbital with effective nuclear charge &zeta;. The curve is the energy expectation value E(&zeta;) for an atom or ion whose nuclear charge Z is not shown.</div>
+  <canvas id="c" class="plot tall" aria-label="Energy expectation value against effective nuclear charge"></canvas>
+  <div class="row">
+    <span class="readout" id="rd" aria-live="polite">x = --</span>
+    <button id="rec" type="button">Record point</button><button id="clr" type="button">Clear</button>
+    <span class="spacer"></span>
+    <label>Try &zeta; = <input id="z" type="range" step="0.01"> <span id="zv" class="mono"></span></label>
+  </div>
+  <div class="row"><span class="readout" id="ez"></span></div>
+  <div class="row"><table class="data"><thead><tr><th>#</th><th>&zeta;</th><th>E (eV)</th></tr></thead><tbody id="tb"></tbody></table></div>
+  <div class="help">Move the slider to evaluate E(&zeta;) at a chosen &zeta;, or read the curve with the cursor (&zeta; to 0.001, E to 0.1 eV). The variational principle says the lowest E(&zeta;) is the best estimate of the ground-state energy.</div>
+</div>
+<script src="lib/simkit.js"></script>
+<script>
+(async () => {
+  const { p } = await SimKit.load('helium');
+  const Eh = 27.211386, Z = p.Z;
+  const E = z => Eh * (z * z - 2 * Z * z + 0.625 * z);
+  const z0 = Math.max(0.3, Z - 1.8), z1 = Z + 1.0, emin = E(Z - 0.3125);
+  const nice = v => { const e = Math.pow(10, Math.floor(Math.log10(v))); const m = v / e; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * e; };
+  const ylo = Math.floor(emin * 1.06 / 10) * 10, yhi = Math.ceil(Math.max(E(z0), E(z1)) / 10) * 10;
+  const ys = nice((yhi - ylo) / 6);
+  const rec = new SimKit.Recorder('tb', [{ key: 'x' }, { key: 'y' }], 'clr');
+  const sl = document.getElementById('z');
+  const plot = new SimKit.Plot(document.getElementById('c'), {
+    xmin: z0, xmax: z1, ymin: ylo, ymax: yhi, xstep: 0.5, xminor: 0.1, ystep: ys, yminor: ys / 5,
+    xdec: 3, ydec: 1, readY: true, xlabel: 'effective nuclear charge ζ', ylabel: 'E(ζ) (eV)', readoutId: 'rd', yUnit: 'eV',
+    pad: { l: 62, r: 14, t: 12, b: 38 },
+    onDraw: P => { P.line(E, '#1d5fa8', 2.4); const z = +sl.value; P.line([[z, ylo], [z, E(z)]], '#b4531c', 1.5, [4, 3]);
+      P.ctx.fillStyle = '#b4531c'; P.ctx.beginPath(); P.ctx.arc(P.X(z), P.Y(E(z)), 5, 0, 7); P.ctx.fill(); },
+    onRecord: (x, y) => rec.add({ x: x.toFixed(3), y: y.toFixed(1) }),
+  });
+  sl.min = z0; sl.max = z1; sl.value = (z0 + z1) / 2;
+  const upd = () => { const z = +sl.value; document.getElementById('zv').textContent = z.toFixed(2);
+    document.getElementById('ez').textContent = `E(ζ = ${z.toFixed(2)}) = ${E(z).toFixed(1)} eV`; plot.draw(); };
+  sl.oninput = upd; upd();
+  document.getElementById('clr').addEventListener('click', () => plot.clearMarks());
+  document.getElementById('rec').onclick = () => plot.record();
+})();
+</script></body></html>

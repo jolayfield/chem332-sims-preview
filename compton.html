@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex"><title>Compton scattering</title>
+<link rel="stylesheet" href="lib/simkit.css"></head>
+<body><div class="wrap">
+  <div class="top"><div class="title">Compton scattering of X-rays from graphite</div><div class="ver" id="ver"></div></div>
+  <div class="given">X-rays scatter from a graphite block. The detector sits at scattering angle <b id="th"></b> and records intensity against wavelength.</div>
+  <canvas id="c" class="plot" aria-label="Scattered X-ray intensity against wavelength. Two peaks."></canvas>
+  <div class="row">
+    <span class="readout" id="rd" aria-live="polite">x = --</span>
+    <button id="rec" type="button">Record position</button><button id="clr" type="button">Clear</button>
+    <span class="spacer"></span>
+    <label id="explore" hidden>Detector angle <input id="ang" type="range" min="0" max="180" step="5"></label>
+  </div>
+  <div class="row"><table class="data"><thead><tr><th>#</th><th>&lambda; (pm)</th></tr></thead><tbody id="tb"></tbody></table></div>
+  <div class="help">Move the pointer over the spectrum to read the wavelength; click or press Enter to record it. Wavelengths are given to 0.01 pm.</div>
+</div>
+<script src="lib/simkit.js"></script>
+<script>
+(async () => {
+  const { p } = await SimKit.load('compton');
+  const LC = 2.42631; // Compton wavelength of the electron, pm
+  let theta = p.theta;
+  const shifted = () => p.lam0 + LC * (1 - Math.cos(theta * Math.PI / 180));
+  const g = (x, m, s) => Math.exp(-0.5 * ((x - m) / s) ** 2);
+  const rec = new SimKit.Recorder('tb', [{ key: 'x' }], 'clr');
+  const lo = Math.floor(p.lam0 - 2), hi = Math.ceil(p.lam0 + 7);
+  const plot = new SimKit.Plot(document.getElementById('c'), {
+    xmin: lo, xmax: hi, ymin: 0, ymax: 1.15, xstep: 1, xminor: 0.2, ystep: 0, yLabels: false,
+    xdec: 2, xlabel: 'wavelength (pm)', ylabel: 'intensity', readoutId: 'rd', xUnit: 'pm',
+    onDraw: P => P.line(x => 0.55 * g(x, p.lam0, 0.12) + 1.0 * g(x, shifted(), 0.16), '#1d5fa8', 2, null, 1500),
+    onRecord: x => rec.add({ x: x.toFixed(2) }),
+  });
+  document.getElementById('clr').addEventListener('click', () => plot.clearMarks());
+  document.getElementById('rec').onclick = () => plot.record();
+  const th = document.getElementById('th');
+  th.textContent = theta + '°';
+  if (SimKit.explore) {
+    const e = document.getElementById('explore'), a = document.getElementById('ang');
+    e.hidden = false; a.value = theta;
+    a.oninput = () => { theta = +a.value; th.textContent = theta + '°'; plot.draw(); };
+  }
+})();
+</script></body></html>

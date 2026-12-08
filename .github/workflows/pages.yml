@@ -27,6 +27,7 @@ jobs:
         run: |
           mkdir -p _site
           cp *.html .nojekyll _site/
+          cp -r lib data _site/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

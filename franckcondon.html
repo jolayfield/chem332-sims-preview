@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex"><title>Franck-Condon progression</title>
+<link rel="stylesheet" href="lib/simkit.css"></head>
+<body><div class="wrap">
+  <div class="top"><div class="title">Vibronic absorption band of a diatomic molecule</div><div class="ver" id="ver"></div></div>
+  <div class="given">Cold molecules (all in v&Prime; = 0) absorb into the vibrational levels v&prime; = 0, 1, 2, &hellip; of an excited electronic state. The spectrum is normalized so the tallest peak has absorbance 1.</div>
+  <canvas id="c" class="plot" aria-label="Absorbance against wavenumber showing a progression of evenly spaced peaks"></canvas>
+  <div class="row">
+    <span class="readout" id="rd" aria-live="polite">x = --</span>
+    <button id="rec" type="button">Record point</button><button id="clr" type="button">Clear</button>
+  </div>
+  <div class="row"><table class="data"><thead><tr><th>#</th><th>wavenumber (cm<sup>&minus;1</sup>)</th><th>absorbance</th></tr></thead><tbody id="tb"></tbody></table></div>
+  <div id="pes" hidden><canvas id="pc" class="plot short" aria-label="Ground and excited state potential curves"></canvas>
+    <div class="row"><label>Huang-Rhys factor S <input id="sl" type="range" min="0" max="4" step="0.05"></label><span id="sv" class="mono"></span></div></div>
+  <div class="help">Move the pointer over the spectrum to read the wavenumber and absorbance; click or press Enter to record the point.</div>
+</div>
+<script src="lib/simkit.js"></script>
+<script>
+(async () => {
+  const { p } = await SimKit.load('franckcondon');
+  let S = p.S;
+  const w = p.w, E0 = p.E00, sig = 0.08 * w;
+  const fact = v => (v < 2 ? 1 : v * fact(v - 1));
+  const I = v => Math.exp(-S) * Math.pow(S, v) / fact(v);
+  const vmax = 14;
+  const spec = x => { let s = 0; for (let v = 0; v <= vmax; v++) s += I(v) * Math.exp(-0.5 * ((x - E0 - v * w) / sig) ** 2); return s; };
+  const peak = () => { let m = 0; for (let v = 0; v <= vmax; v++) m = Math.max(m, I(v)); return m; };
+  const xmin = Math.floor((E0 - 1.5 * w) / 500) * 500;
+  const xmax = Math.ceil((E0 + Math.max(4, p.S + 4 * Math.sqrt(p.S) + 2) * w) / 500) * 500;
+  const span = xmax - xmin, step = span > 12000 ? 2000 : span > 6000 ? 1000 : 500;
+  const rec = new SimKit.Recorder('tb', [{ key: 'x' }, { key: 'y' }], 'clr');
+  const plot = new SimKit.Plot(document.getElementById('c'), {
+    xmin, xmax, ymin: 0, ymax: 1.1, xstep: step, xminor: step / 5, ystep: 0.2, yminor: 0.05, xdec: 0, ydec: 3, readY: true,
+    readoutId: 'rd', xUnit: 'cm⁻¹', xlabel: 'wavenumber (cm⁻¹)', ylabel: 'absorbance',
+    onDraw: P => { const m = peak(); P.line(x => spec(x) / m, '#1d5fa8', 2, null, 2000); },
+    onRecord: (x, y) => rec.add({ x: x.toFixed(0), y: y.toFixed(3) }),
+  });
+  plot.opt.xdec = 0;
+  document.getElementById('clr').addEventListener('click', () => plot.clearMarks());
+  document.getElementById('rec').onclick = () => plot.record();
+  if (SimKit.explore) {
+    document.getElementById('pes').hidden = false;
+    const sl = document.getElementById('sl'), sv = document.getElementById('sv'); sl.value = S;
+    const pp = new SimKit.Plot(document.getElementById('pc'), {
+      xmin: -5, xmax: 6, ymin: 0, ymax: 16, xstep: 0, ystep: 0, xLabels: false, yLabels: false, readX: false,
+      xlabel: 'bond length (dimensionless displacement)', ylabel: 'energy',
+      onDraw: P => {
+        const d = Math.sqrt(2 * S), off = 7;
+        P.line(q => 0.5 * q * q, '#555', 2); P.line(q => off + 0.5 * (q - d) ** 2, '#1d5fa8', 2);
+        for (let v = 0; v < 6; v++) { const e = off + v + 0.5, a = Math.sqrt(2 * (v + 0.5)); P.line([[d - a, e], [d + a, e]], '#1d5fa8', 1); }
+        P.line([[-1, 0.5], [1, 0.5]], '#555', 1);
+        P.line([[0, 0.5], [0, 15.5]], '#b4531c', 1.5, [5, 4]);
+      },
+    });
+    sl.oninput = () => { S = +sl.value; sv.textContent = 'S = ' + S.toFixed(2); plot.draw(); pp.draw(); };
+    sv.textContent = 'S = ' + S.toFixed(2);
+  }
+})();
+</script></body></html>
