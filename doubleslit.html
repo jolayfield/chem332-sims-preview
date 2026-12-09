@@ -2,14 +2,23 @@
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex"><title>Electron double slit</title>
 <link rel="stylesheet" href="lib/simkit.css">
-<style>#screen{display:block;width:100%;height:78px;background:radial-gradient(ellipse at center,#0d2238 0%,#050b14 75%);border-radius:10px;margin-bottom:8px;box-shadow:inset 0 0 18px rgba(0,0,0,.6)}</style></head>
+<style>#app{display:block;width:100%;height:230px;background:linear-gradient(#0b1424,#101d33);border-radius:10px;margin-bottom:8px}
+.cap{font-size:12px;color:var(--muted);margin:2px 2px 4px;font-weight:600;letter-spacing:.03em;text-transform:uppercase}
+#screen{display:block;width:100%;height:78px;background:radial-gradient(ellipse at center,#0d2238 0%,#050b14 75%);border-radius:10px;margin-bottom:8px;box-shadow:inset 0 0 18px rgba(0,0,0,.6)}</style></head>
 <body><div class="wrap">
   <div class="top"><div class="title">Electrons through a double slit</div><div class="ver" id="ver"></div></div>
   <div class="given">Slit separation <b id="d"></b>, slit-to-screen distance <b id="D"></b>. The electron kinetic energy is not shown.</div>
+  <div class="cap">Apparatus (top view, not to scale)</div>
+  <canvas id="app" aria-label="Animated electron gun, double slit and detector screen"></canvas>
+  <div class="row" style="margin-top:0;margin-bottom:8px">
+    <button id="f1" type="button">Fire 1 electron</button><button id="f100" type="button">Send 100</button><button id="f1000" type="button">Send 1000</button><button id="stream" type="button" aria-pressed="false">Stream</button>
+    <button id="wave" type="button" aria-pressed="false">Wave picture</button>
+    <span class="spacer"></span><label>Speed <input id="spd" type="range" min="0.25" max="2" step="0.25" value="1"></label>
+  </div>
+  <div class="cap">Detector screen (front view)</div>
   <canvas id="screen" aria-label="Detector screen showing electron hits"></canvas>
   <canvas id="c" class="plot short" aria-label="Electron counts and intensity across the screen"></canvas>
   <div class="row">
-    <button id="f100" type="button">Send 100 electrons</button><button id="f1000" type="button">Send 1000</button>
     <button id="curve" type="button" aria-pressed="false">Show intensity curve</button>
     <span id="count" class="readout">0 electrons</span>
   </div>
@@ -18,7 +27,7 @@
     <button id="rec" type="button">Record position</button><button id="clr" type="button">Clear</button>
   </div>
   <div class="row"><table class="data"><thead><tr><th>#</th><th>y (&micro;m)</th></tr></thead><tbody id="tb"></tbody></table></div>
-  <div class="help">Each dot is one electron arriving at the screen. Read positions on the plot below (0.1 &micro;m resolution); click or press Enter to record.</div>
+  <div class="help">Each dot is one electron arriving at the screen. The wave picture shows how waves from the two slits add and cancel; the electrons still arrive one at a time. Read positions on the plot below (0.1 &micro;m resolution); click or press Enter to record.</div>
 </div>
 <script src="lib/simkit.js"></script>
 <script>
@@ -35,22 +44,124 @@
   const NB = 300, bins = new Array(NB).fill(0), hits = [];
   const rnd = SimKit.rng(1000 + v);
   let showCurve = false;
-  function fire(n) {
-    for (let k = 0; k < n; k++) {
-      let y; do { y = (rnd() * 2 - 1) * Y; } while (rnd() > I(y));
-      hits.push([y, rnd()]);
-      bins[Math.min(NB - 1, Math.floor((y + Y) / (2 * Y) * NB))]++;
-    }
+  function nextHit() { let y; do { y = (rnd() * 2 - 1) * Y; } while (rnd() > I(y)); return [y, rnd()]; }
+  function land(h) {
+    hits.push(h); bins[Math.min(NB - 1, Math.floor((h[0] + Y) / (2 * Y) * NB))]++;
+    flashes.push({ y: h[0], z: h[1], t: 0 });
     document.getElementById('count').textContent = hits.length + ' electrons';
-    drawScreen(); plot.draw();
+    dirty = true;
   }
+  // ---- animation state ----
+  let queue = 0, streaming = false, showWave = false, speed = 1, dirty = false, spawnAcc = 0, phase = 0;
+  const flying = [], flashes = [];
+  function fire(n) { queue += n; kick(); }
   const sc = document.getElementById('screen'), sx = sc.getContext('2d');
   function drawScreen() {
     const dpr = devicePixelRatio || 1, r = sc.getBoundingClientRect();
-    sc.width = r.width * dpr; sc.height = r.height * dpr; sx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (sc.width !== Math.round(r.width * dpr)) { sc.width = Math.round(r.width * dpr); sc.height = Math.round(r.height * dpr); }
+    sx.setTransform(dpr, 0, 0, dpr, 0, 0);
     sx.clearRect(0, 0, r.width, r.height); sx.fillStyle = '#5eead4'; sx.shadowColor = '#5eead4'; sx.shadowBlur = 4;
     const l = plot.opt.pad.l, w = r.width - l - plot.opt.pad.r;
     hits.forEach(([y, z]) => sx.fillRect(l + (y + Y) / (2 * Y) * w, 4 + z * (r.height - 8), 1.6, 1.6));
+    sx.shadowBlur = 0;
+    flashes.forEach(fl => { const a = 1 - fl.t; if (a <= 0) return;
+      sx.strokeStyle = `rgba(253,224,71,${a})`; sx.lineWidth = 2;
+      sx.beginPath(); sx.arc(l + (fl.y + Y) / (2 * Y) * w, 4 + fl.z * (r.height - 8), 2 + 10 * fl.t, 0, 7); sx.stroke(); });
+  }
+  // ---- apparatus view ----
+  const ac = document.getElementById('app'), ax = ac.getContext('2d');
+  const YA = 150;                         // the apparatus screen shows y = -150 ... +150 um
+  let geo = null, field = null;
+  function layout() {
+    const dpr = devicePixelRatio || 1, r = ac.getBoundingClientRect();
+    ac.width = Math.round(r.width * dpr); ac.height = Math.round(r.height * dpr);
+    const W = r.width, H = r.height, cy = H / 2, xb = W * 0.36, xs = W - 46, ds = 64, Hs = H - 36;
+    const fpx = fringe / (2 * YA) * Hs;               // fringe spacing on the drawn screen, px
+    const lamv = fpx * ds / (xs - xb);                // drawn wavelength that reproduces that spacing
+    geo = { W, H, cy, xb, xs, ds, Hs, lamv, dpr, gun: 70 };
+    field = { img: ax.createImageData(Math.ceil(W), Math.ceil(H)) };
+  }
+  const ys = y => geo.cy + y / YA * geo.Hs / 2;      // screen position (um) -> canvas y
+  function drawApp(dt) {
+    const g = geo, c = ax;
+    c.setTransform(g.dpr, 0, 0, g.dpr, 0, 0); c.clearRect(0, 0, g.W, g.H);
+    // wave picture
+    if (showWave) {
+      const im = field.img, d = im.data, k = 2 * Math.PI / g.lamv, W = im.width, H = im.height;
+      const s1 = g.cy - g.ds / 2, s2 = g.cy + g.ds / 2;
+      for (let y = 0; y < H; y++) for (let x = Math.floor(g.gun); x < Math.min(W, g.xs); x++) {
+        let v;
+        if (x < g.xb) v = Math.cos(k * (x - g.xb) - phase) * (Math.abs(y - g.cy) < g.ds * 0.9 ? 0.55 : 0.55 * Math.exp(-(((Math.abs(y - g.cy) - g.ds * 0.9) / 14) ** 2)));
+        else { const r1 = Math.hypot(x - g.xb, y - s1) + 1, r2 = Math.hypot(x - g.xb, y - s2) + 1;
+          v = (Math.cos(k * r1 - phase) + Math.cos(k * r2 - phase)) * 2.2 / Math.sqrt(r1 + r2 + 20); }
+        const i = 4 * (y * W + x), a = Math.min(1, Math.abs(v));
+        if (v > 0) { d[i] = 56; d[i + 1] = 189; d[i + 2] = 248; } else { d[i] = 251; d[i + 1] = 146; d[i + 2] = 60; }
+        d[i + 3] = a * 175;
+      }
+      c.putImageData(im, 0, 0);
+      // putImageData ignores the transform: on high-DPI screens draw it again scaled
+      if (g.dpr !== 1) { c.clearRect(0, 0, g.W, g.H); const tmp = drawApp.tmp || (drawApp.tmp = document.createElement('canvas'));
+        tmp.width = W; tmp.height = H; tmp.getContext('2d').putImageData(im, 0, 0); c.drawImage(tmp, 0, 0, g.W, g.H); }
+    }
+    // gun
+    const gx = 14, gh = 40;
+    const gg = c.createLinearGradient(gx, 0, g.gun, 0); gg.addColorStop(0, '#334155'); gg.addColorStop(1, '#64748b');
+    c.fillStyle = gg; c.beginPath(); c.roundRect(gx, g.cy - gh / 2, g.gun - gx, gh, 6); c.fill();
+    const glow = 0.6 + 0.4 * Math.sin(performance.now() / 180);
+    c.fillStyle = `rgba(251,146,60,${glow})`; c.shadowColor = '#fb923c'; c.shadowBlur = 12;
+    c.beginPath(); c.arc(gx + 12, g.cy, 5, 0, 7); c.fill(); c.shadowBlur = 0;
+    c.fillStyle = '#cbd5e1'; c.font = '600 11px Inter, system-ui'; c.textAlign = 'center'; c.fillText('electron gun', (gx + g.gun) / 2, g.cy + gh / 2 + 14);
+    // barrier with two slits
+    const sw = 7, bw = 6;
+    c.fillStyle = '#94a3b8';
+    c.fillRect(g.xb - bw / 2, 8, bw, g.cy - g.ds / 2 - sw / 2 - 8);
+    c.fillRect(g.xb - bw / 2, g.cy - g.ds / 2 + sw / 2, bw, g.ds - sw);
+    c.fillRect(g.xb - bw / 2, g.cy + g.ds / 2 + sw / 2, bw, g.H - 8 - (g.cy + g.ds / 2 + sw / 2));
+    c.fillStyle = '#cbd5e1'; c.fillText('double slit', g.xb, g.H - 2);
+    // screen with the hits that fall inside the drawn range
+    c.fillStyle = '#1e293b'; c.fillRect(g.xs, g.cy - g.Hs / 2 - 4, 10, g.Hs + 8);
+    c.fillStyle = 'rgba(94,234,212,.85)';
+    for (let i = Math.max(0, hits.length - 4000); i < hits.length; i++) { const y = hits[i][0]; if (Math.abs(y) < YA) c.fillRect(g.xs + 1 + hits[i][1] * 8, ys(y), 1.4, 1.4); }
+    // glow profile behind the screen: the same histogram, turned sideways
+    const m = Math.max(1, ...bins); c.fillStyle = 'rgba(94,234,212,.35)';
+    bins.forEach((b, i) => { if (!b) return; const y0 = -Y + 2 * Y * i / NB; if (Math.abs(y0) >= YA) return;
+      const h = 28 * b / m; c.fillRect(g.xs + 12, ys(y0), h, Math.max(1, ys(y0 + 2 * Y / NB) - ys(y0))); });
+    c.fillStyle = '#cbd5e1'; c.fillText('screen', g.xs + 5, g.H - 2);
+    // flying electrons
+    c.fillStyle = '#fde047'; c.shadowColor = '#fde047'; c.shadowBlur = 8;
+    flying.forEach(e => {
+      const t = e.t; let x, y;
+      if (t < 0.4) { const u = t / 0.4; x = g.gun + (g.xb - g.gun) * u; y = g.cy + (e.sy - g.cy) * u * u; }
+      else { const u = (t - 0.4) / 0.6; x = g.xb + (g.xs - g.xb) * u; y = e.sy + (ys(e.h[0]) - e.sy) * u; }
+      c.beginPath(); c.arc(x, y, flying.length > 80 ? 1.9 : 2.8, 0, 7); c.fill();
+    });
+    c.shadowBlur = 0;
+    // flashes on the drawn screen
+    flashes.forEach(fl => { if (Math.abs(fl.y) >= YA || fl.t >= 1) return;
+      c.strokeStyle = `rgba(253,224,71,${1 - fl.t})`; c.lineWidth = 2; c.beginPath(); c.arc(g.xs + 5, ys(fl.y), 3 + 12 * fl.t, 0, 7); c.stroke(); });
+  }
+  let last = 0, running = false;
+  function kick() { if (!running) { running = true; last = performance.now(); requestAnimationFrame(tick); } }
+  function tick(now) {
+    const dt = Math.min(0.05, (now - last) / 1000) * speed; last = now;
+    // spawn: a single shot is slow, a batch empties in about 2 s
+    const rate = streaming ? 25 : queue > 50 ? Math.max(60, queue / 1.5) : 12;
+    if (queue > 0 || streaming) {
+      spawnAcc += rate * dt;
+      while (spawnAcc >= 1 && (queue > 0 || streaming)) {
+        spawnAcc -= 1; if (queue > 0) queue--;
+        const h = nextHit(), slit = rnd() < 0.5 ? -1 : 1;
+        flying.push({ t: 0, h, sy: geo.cy + slit * geo.ds / 2, v: flying.length > 200 ? 1.6 : 1 });
+      }
+    } else spawnAcc = 0;
+    for (let i = flying.length - 1; i >= 0; i--) { const e = flying[i]; e.t += dt * 0.9 * e.v; if (e.t >= 1) { land(e.h); flying.splice(i, 1); } }
+    for (let i = flashes.length - 1; i >= 0; i--) { flashes[i].t += dt * 2.2; if (flashes[i].t >= 1) flashes.splice(i, 1); }
+    if (flashes.length > 60) flashes.splice(0, flashes.length - 60);
+    phase += dt * 6;
+    drawApp(dt);
+    if (dirty || flashes.length) { drawScreen(); if (dirty) plot.draw(); dirty = false; }
+    const busy = queue > 0 || streaming || flying.length || flashes.length || showWave;
+    if (busy) requestAnimationFrame(tick); else { running = false; drawApp(0); }
   }
   const rec = new SimKit.Recorder('tb', [{ key: 'x' }], 'clr');
   const plot = new SimKit.Plot(document.getElementById('c'), {
@@ -70,7 +181,15 @@
   document.getElementById('f1000').onclick = () => fire(1000);
   const cb = document.getElementById('curve');
   cb.onclick = () => { showCurve = !showCurve; cb.setAttribute('aria-pressed', showCurve); plot.draw(); };
-  addEventListener('resize', drawScreen);
-  drawScreen();
+  document.getElementById('f1').onclick = () => fire(1);
+  const st = document.getElementById('stream');
+  st.onclick = () => { streaming = !streaming; st.setAttribute('aria-pressed', streaming); st.textContent = streaming ? 'Stop' : 'Stream'; kick(); };
+  const wv = document.getElementById('wave');
+  wv.onclick = () => { showWave = !showWave; wv.setAttribute('aria-pressed', showWave); kick(); drawApp(0); };
+  document.getElementById('spd').oninput = e => { speed = +e.target.value; };
+  addEventListener('resize', () => { layout(); drawScreen(); drawApp(0); });
+  layout(); drawScreen(); drawApp(0);
+  // the gun filament glows gently even when idle
+  setInterval(() => { if (!running) drawApp(0); }, 120);
 })();
 </script></body></html>
