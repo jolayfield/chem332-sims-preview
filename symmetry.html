@@ -121,9 +121,9 @@
   function draw() {
     const dpr = devicePixelRatio || 1, rc = cv.getBoundingClientRect(); W = rc.width; H = rc.height;
     cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
-    const ext = Math.max(...atoms.map(a => Math.hypot(...a.r))) + 0.75; scale = Math.min(W, H) / 2 / ext;
+    const ext = Math.max(...atoms.map(a => Math.hypot(...a.r))) + 0.4; scale = (Math.min(W, H) / 2 - 26) / ext; // leave room for arrow labels
     if (axisVec) {
-      const L = ext + 0.3, a = proj(axisVec.map(x => x * L)), b = proj(axisVec.map(x => -x * L));
+      const L = ext, a = proj(axisVec.map(x => x * L)), b = proj(axisVec.map(x => -x * L));
       if (opName === 's') { // draw plane as a translucent square
         const u = Math.abs(axisVec[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
         const e1 = norm(cross(axisVec, u)), e2 = cross(axisVec, e1);
@@ -131,7 +131,7 @@
         ctx.fillStyle = 'rgba(147,51,234,.12)'; ctx.beginPath(); q.forEach((pt, i) => i ? ctx.lineTo(pt[0], pt[1]) : ctx.moveTo(pt[0], pt[1])); ctx.closePath(); ctx.fill();
       } else if (opName !== 'i') { ctx.strokeStyle = '#9333ea'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); ctx.setLineDash([]); }
     }
-    const AL = ext + 0.1;
+    const AL = ext;
     const P = atoms.map(a => proj(a.r));
     ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 6; ctx.lineCap = 'round';
     bonds.forEach(([i, j]) => { ctx.beginPath(); ctx.moveTo(P[i][0], P[i][1]); ctx.lineTo(P[j][0], P[j][1]); ctx.stroke(); });
