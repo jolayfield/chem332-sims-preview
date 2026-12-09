@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex"><title>Electron double slit</title>
 <link rel="stylesheet" href="lib/simkit.css">
-<style>#screen{display:block;width:100%;height:70px;background:#111;border-radius:6px;margin-bottom:6px}</style></head>
+<style>#screen{display:block;width:100%;height:78px;background:radial-gradient(ellipse at center,#0d2238 0%,#050b14 75%);border-radius:10px;margin-bottom:8px;box-shadow:inset 0 0 18px rgba(0,0,0,.6)}</style></head>
 <body><div class="wrap">
   <div class="top"><div class="title">Electrons through a double slit</div><div class="ver" id="ver"></div></div>
   <div class="given">Slit separation <b id="d"></b>, slit-to-screen distance <b id="D"></b>. The electron kinetic energy is not shown.</div>
@@ -48,7 +48,7 @@
   function drawScreen() {
     const dpr = devicePixelRatio || 1, r = sc.getBoundingClientRect();
     sc.width = r.width * dpr; sc.height = r.height * dpr; sx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    sx.fillStyle = '#111'; sx.fillRect(0, 0, r.width, r.height); sx.fillStyle = '#7fe07f';
+    sx.clearRect(0, 0, r.width, r.height); sx.fillStyle = '#5eead4'; sx.shadowColor = '#5eead4'; sx.shadowBlur = 4;
     const l = plot.opt.pad.l, w = r.width - l - plot.opt.pad.r;
     hits.forEach(([y, z]) => sx.fillRect(l + (y + Y) / (2 * Y) * w, 4 + z * (r.height - 8), 1.6, 1.6));
   }
@@ -57,10 +57,10 @@
     xmin: -Y, xmax: Y, ymin: 0, ymax: 1.1, xstep: 100, xminor: 10, yLabels: false, xdec: 1,
     xlabel: 'position on screen y (µm)', ylabel: 'counts', readoutId: 'rd', xUnit: 'µm',
     onDraw: P => {
-      const m = Math.max(1, ...bins), ctx = P.ctx; ctx.fillStyle = 'rgba(29,95,168,.45)';
+      const m = Math.max(1, ...bins), ctx = P.ctx; ctx.fillStyle = 'rgba(37,99,235,.45)';
       bins.forEach((b, i) => { if (!b) return; const x0 = -Y + 2 * Y * i / NB, x1 = x0 + 2 * Y / NB;
         ctx.fillRect(P.X(x0), P.Y(b / m), P.X(x1) - P.X(x0), P.Y(0) - P.Y(b / m)); });
-      if (showCurve) P.line(I, '#b4531c', 2, null, 1500);
+      if (showCurve) P.line(I, '#ea580c', 2, null, 1500);
     },
     onRecord: x => rec.add({ x: x.toFixed(1) }),
   });

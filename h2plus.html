@@ -43,8 +43,8 @@
     xlabel: 'position along the bond axis (bohr)', ylabel: 'ψ',
     onDraw: P => {
       P.line(z => o(z + R / 2), '#999', 1.2, [4, 3]); P.line(z => o(z - R / 2), '#999', 1.2, [4, 3]);
-      if (sp) P.line(z => (o(z + R / 2) + o(z - R / 2)) / Math.sqrt(2 + 2 * I.S), '#1d5fa8', 2.2);
-      if (sm) P.line(z => (o(z + R / 2) - o(z - R / 2)) / Math.sqrt(2 - 2 * I.S), '#b4531c', 2.2);
+      if (sp) P.line(z => (o(z + R / 2) + o(z - R / 2)) / Math.sqrt(2 + 2 * I.S), '#2563eb', 2.2);
+      if (sm) P.line(z => (o(z + R / 2) - o(z - R / 2)) / Math.sqrt(2 - 2 * I.S), '#ea580c', 2.2);
       [-R / 2, R / 2].forEach(z => { P.ctx.fillStyle = '#333'; P.ctx.beginPath(); P.ctx.arc(P.X(z), P.Y(0), 5, 0, 7); P.ctx.fill(); });
     },
   });
@@ -56,7 +56,7 @@
       xmin: 0.5, xmax: 8, ymin: -16, ymax: -8, xstep: 1, xminor: 0.25, ystep: 2, yminor: 0.5, xdec: 2, ydec: 2, readY: true,
       xlabel: 'R (bohr)', ylabel: 'E (eV)',
       onDraw: P => { const Ep = r => { const q = ints(r); return Eh * (q.Haa + q.Hab) / (1 + q.S); }, Em = r => { const q = ints(r); return Eh * (q.Haa - q.Hab) / (1 - q.S); };
-        P.line(Ep, '#1d5fa8', 2); P.line(Em, '#b4531c', 2); P.line([[0.5, -13.606], [8, -13.606]], '#999', 1, [4, 3]); },
+        P.line(Ep, '#2563eb', 2); P.line(Em, '#ea580c', 2); P.line([[0.5, -13.606], [8, -13.606]], '#999', 1, [4, 3]); },
     });
   }
 })();

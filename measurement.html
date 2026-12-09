@@ -30,12 +30,12 @@
   const plot = new SimKit.Plot(document.getElementById('c'), {
     xmin: 0, xmax: 1, ymin: -2.4, ymax: 2.4, xstep: 0.25, xminor: 0.05, ystep: 1, zeroLine: true,
     xdec: 2, readX: false, xlabel: 'x / L', ylabel: 'ψ',
-    onDraw: Q => Q.line(psi, collapsed ? '#2a7a3b' : '#1d5fa8', 2.5),
+    onDraw: Q => Q.line(psi, collapsed ? '#16a34a' : '#2563eb', 2.5),
   });
   const hist = new SimKit.Plot(document.getElementById('h'), {
     xmin: 0, xmax: 17, ymin: 0, ymax: 1.05, xstep: 1, yLabels: false, xdec: 0, readX: false,
     xlabel: 'measured energy E / E₁', ylabel: 'counts',
-    onDraw: Q => { const m = Math.max(1, ...counts); Q.ctx.fillStyle = 'rgba(29,95,168,.6)';
+    onDraw: Q => { const m = Math.max(1, ...counts); Q.ctx.fillStyle = 'rgba(37,99,235,.6)';
       counts.forEach((k, i) => { const E = (i + 1) ** 2; Q.ctx.fillRect(Q.X(E - 0.35), Q.Y(k / m), Q.X(E + 0.35) - Q.X(E - 0.35), Q.Y(0) - Q.Y(k / m)); }); },
   });
   function one() { let r = rnd(), n = 0; while (n < P.length - 1 && r > P[n]) { r -= P[n]; n++; } counts[n]++; return n + 1; }

@@ -33,7 +33,7 @@
   const plot = new SimKit.Plot(document.getElementById('c'), {
     xmin, xmax, ymin: 0, ymax: 1.1, xstep: step, xminor: step / 5, ystep: 0.2, yminor: 0.05, xdec: 0, ydec: 3, readY: true,
     readoutId: 'rd', xUnit: 'cm⁻¹', xlabel: 'wavenumber (cm⁻¹)', ylabel: 'absorbance',
-    onDraw: P => { const m = peak(); P.line(x => spec(x) / m, '#1d5fa8', 2, null, 2000); },
+    onDraw: P => { const m = peak(); const f = x => spec(x) / m; P.area(f, '#9333ea', 2000); P.line(f, '#9333ea', 2.2, null, 2000); },
     onRecord: (x, y) => rec.add({ x: x.toFixed(0), y: y.toFixed(3) }),
   });
   plot.opt.xdec = 0;
@@ -47,10 +47,10 @@
       xlabel: 'bond length (dimensionless displacement)', ylabel: 'energy',
       onDraw: P => {
         const d = Math.sqrt(2 * S), off = 7;
-        P.line(q => 0.5 * q * q, '#555', 2); P.line(q => off + 0.5 * (q - d) ** 2, '#1d5fa8', 2);
-        for (let v = 0; v < 6; v++) { const e = off + v + 0.5, a = Math.sqrt(2 * (v + 0.5)); P.line([[d - a, e], [d + a, e]], '#1d5fa8', 1); }
+        P.line(q => 0.5 * q * q, '#555', 2); P.line(q => off + 0.5 * (q - d) ** 2, '#2563eb', 2);
+        for (let v = 0; v < 6; v++) { const e = off + v + 0.5, a = Math.sqrt(2 * (v + 0.5)); P.line([[d - a, e], [d + a, e]], '#2563eb', 1); }
         P.line([[-1, 0.5], [1, 0.5]], '#555', 1);
-        P.line([[0, 0.5], [0, 15.5]], '#b4531c', 1.5, [5, 4]);
+        P.line([[0, 0.5], [0, 15.5]], '#ea580c', 1.5, [5, 4]);
       },
     });
     sl.oninput = () => { S = +sl.value; sv.textContent = 'S = ' + S.toFixed(2); plot.draw(); pp.draw(); };

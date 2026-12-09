@@ -40,7 +40,7 @@
     xdec: 0, ydec: 2, readY: true, xlabel: 'wavelength (nm)', ylabel: 'absorbance', readoutId: 'rd', xUnit: 'nm',
     onDraw: P => {
       for (let l = 380; l < 780; l += 2) { const c = rgb(l); P.ctx.fillStyle = `rgb(${c.join(',')})`; P.ctx.fillRect(P.X(l), P.Y(0.04), P.X(l + 2) - P.X(l) + 0.5, P.Y(0) - P.Y(0.04)); }
-      P.line(A, '#1f2328', 2.2, null, 1100);
+      P.area(A, '#0e7490', 1100, 0.22); P.line(A, '#142033', 2.2, null, 1100);
     },
     onRecord: (x, y) => rec.add({ x: x.toFixed(0), y: y.toFixed(2) }),
   });

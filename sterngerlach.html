@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex"><title>Sequential Stern-Gerlach measurements</title>
 <link rel="stylesheet" href="lib/simkit.css">
-<style>#c{display:block;width:100%;height:240px;background:#fff;border:1px solid var(--line);border-radius:6px}</style></head>
+<style>#c{display:block;width:100%;height:240px;background:linear-gradient(#fbfdff,#eef3f9);border:1px solid var(--line);border-radius:10px}</style></head>
 <body><div class="wrap">
   <div class="top"><div class="title">Spin-1/2 atoms through two Stern-Gerlach magnets</div><div class="ver" id="ver"></div></div>
   <div class="given">Magnet 1 measures S<sub>z</sub> and passes only the spin-up beam. Magnet 2 is tilted from the z axis by an angle that is not shown.</div>
@@ -34,33 +34,41 @@
   }
   function magnet(x, y, w, h, label, tilt) {
     ctx.save(); ctx.translate(x + w / 2, y + h / 2); if (tilt) ctx.rotate(-tilt * Math.PI / 180);
-    ctx.fillStyle = '#e9e4da'; ctx.strokeStyle = '#555'; ctx.lineWidth = 1.5;
-    ctx.fillRect(-w / 2, -h / 2, w, h); ctx.strokeRect(-w / 2, -h / 2, w, h);
-    ctx.fillStyle = '#c33'; ctx.fillRect(-w / 2, -h / 2, w, 10); ctx.fillStyle = '#36c'; ctx.fillRect(-w / 2, h / 2 - 10, w, 10);
+    const gb = ctx.createLinearGradient(0, -h / 2, 0, h / 2); gb.addColorStop(0, '#f1f5f9'); gb.addColorStop(1, '#cbd5e1');
+    ctx.shadowColor = 'rgba(16,32,64,.25)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 2;
+    ctx.fillStyle = gb; ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, 8); ctx.fill(); ctx.shadowColor = 'transparent';
+    ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1.2; ctx.stroke();
+    const gn = ctx.createLinearGradient(0, -h / 2, 0, -h / 2 + 16); gn.addColorStop(0, '#ef4444'); gn.addColorStop(1, '#b91c1c');
+    const gs = ctx.createLinearGradient(0, h / 2 - 16, 0, h / 2); gs.addColorStop(0, '#3b82f6'); gs.addColorStop(1, '#1d4ed8');
+    ctx.fillStyle = gn; ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, 16, [8, 8, 0, 0]); ctx.fill();
+    ctx.fillStyle = gs; ctx.beginPath(); ctx.roundRect(-w / 2, h / 2 - 16, w, 16, [0, 0, 8, 8]); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = '600 11px Inter, system-ui'; ctx.textAlign = 'center'; ctx.fillText('N', 0, -h / 2 + 12); ctx.fillText('S', 0, h / 2 - 4);
     ctx.restore();
-    ctx.fillStyle = '#333'; ctx.font = '13px system-ui'; ctx.textAlign = 'center'; ctx.fillText(label, x + w / 2, y + h + 18);
+    ctx.fillStyle = '#24324a'; ctx.font = '600 13px Inter, system-ui'; ctx.textAlign = 'center'; ctx.fillText(label, x + w / 2, y + h + 18);
   }
   function draw() {
     const dpr = devicePixelRatio || 1, r = cv.getBoundingClientRect();
     cv.width = r.width * dpr; cv.height = r.height * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const W = r.width, cy = 110;
     ctx.clearRect(0, 0, W, r.height);
-    ctx.fillStyle = '#555'; ctx.fillRect(10, cy - 18, 46, 36); ctx.fillStyle = '#fff'; ctx.font = '12px system-ui'; ctx.textAlign = 'center'; ctx.fillText('oven', 33, cy + 4);
+    { const go = ctx.createLinearGradient(10, 0, 56, 0); go.addColorStop(0, '#334155'); go.addColorStop(1, '#7c2d12');
+      ctx.fillStyle = go; ctx.beginPath(); ctx.roundRect(10, cy - 20, 46, 40, 7); ctx.fill(); ctx.fillStyle = '#fb923c'; ctx.beginPath(); ctx.arc(56, cy, 4, 0, 7); ctx.fill(); }
+    ctx.fillStyle = '#fff'; ctx.font = '12px system-ui'; ctx.textAlign = 'center'; ctx.fillText('oven', 33, cy + 4);
     const m1 = W * 0.22, m2 = W * 0.58;
-    ctx.strokeStyle = '#999'; ctx.lineWidth = 3;
+    ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 3; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(56, cy); ctx.lineTo(m1, cy); ctx.stroke();
     magnet(m1, cy - 35, 80, 70, 'Magnet 1 (z)', 0);
-    ctx.strokeStyle = last === 'b' ? '#c33' : '#bbb';
+    ctx.strokeStyle = last === 'b' ? '#ef4444' : '#cbd5e1';
     ctx.beginPath(); ctx.moveTo(m1 + 80, cy); ctx.lineTo(m1 + 140, cy + 40); ctx.stroke();
     ctx.fillStyle = '#333'; ctx.fillRect(m1 + 138, cy + 32, 8, 18);
-    ctx.strokeStyle = '#999';
+    ctx.strokeStyle = '#f59e0b';
     ctx.beginPath(); ctx.moveTo(m1 + 80, cy); ctx.lineTo(m1 + 130, cy - 30); ctx.lineTo(m2, cy - 30); ctx.stroke();
     magnet(m2, cy - 65, 80, 70, SimKit.explore ? `Magnet 2 (${theta}°)` : 'Magnet 2 (tilted)', SimKit.explore ? theta : 0);
     const dx = W - 70;
-    ctx.strokeStyle = last === 'u' ? '#2a7a3b' : '#bbb'; ctx.beginPath(); ctx.moveTo(m2 + 80, cy - 30); ctx.lineTo(dx, cy - 75); ctx.stroke();
-    ctx.strokeStyle = last === 'd' ? '#2a7a3b' : '#bbb'; ctx.beginPath(); ctx.moveTo(m2 + 80, cy - 30); ctx.lineTo(dx, cy + 15); ctx.stroke();
-    ctx.fillStyle = '#1f2328'; ctx.fillRect(dx, cy - 92, 12, 34); ctx.fillRect(dx, cy - 2, 12, 34);
-    ctx.font = '14px system-ui'; ctx.textAlign = 'left';
+    ctx.strokeStyle = last === 'u' ? '#f59e0b' : '#cbd5e1'; ctx.beginPath(); ctx.moveTo(m2 + 80, cy - 30); ctx.lineTo(dx, cy - 75); ctx.stroke();
+    ctx.strokeStyle = last === 'd' ? '#f59e0b' : '#cbd5e1'; ctx.beginPath(); ctx.moveTo(m2 + 80, cy - 30); ctx.lineTo(dx, cy + 15); ctx.stroke();
+    ctx.fillStyle = '#0f1b30'; ctx.beginPath(); ctx.roundRect(dx, cy - 92, 12, 34, 3); ctx.roundRect(dx, cy - 2, 12, 34, 3); ctx.fill();
+    ctx.font = '600 14px Inter, system-ui'; ctx.textAlign = 'left'; ctx.fillStyle = '#0e7490';
     ctx.fillText('+ : ' + nu, dx - 10, cy - 100); ctx.fillText('− : ' + nd, dx - 10, cy + 50);
     document.getElementById('nu').textContent = nu; document.getElementById('nd').textContent = nd; document.getElementById('nb').textContent = nb;
   }

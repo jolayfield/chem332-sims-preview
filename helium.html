@@ -32,8 +32,8 @@
     xmin: z0, xmax: z1, ymin: ylo, ymax: yhi, xstep: 0.5, xminor: 0.1, ystep: ys, yminor: ys / 5,
     xdec: 3, ydec: 1, readY: true, xlabel: 'effective nuclear charge ζ', ylabel: 'E(ζ) (eV)', readoutId: 'rd', yUnit: 'eV',
     pad: { l: 62, r: 14, t: 12, b: 38 },
-    onDraw: P => { P.line(E, '#1d5fa8', 2.4); const z = +sl.value; P.line([[z, ylo], [z, E(z)]], '#b4531c', 1.5, [4, 3]);
-      P.ctx.fillStyle = '#b4531c'; P.ctx.beginPath(); P.ctx.arc(P.X(z), P.Y(E(z)), 5, 0, 7); P.ctx.fill(); },
+    onDraw: P => { P.line(E, '#2563eb', 2.4); const z = +sl.value; P.line([[z, ylo], [z, E(z)]], '#ea580c', 1.5, [4, 3]);
+      P.ctx.fillStyle = '#ea580c'; P.ctx.beginPath(); P.ctx.arc(P.X(z), P.Y(E(z)), 5, 0, 7); P.ctx.fill(); },
     onRecord: (x, y) => rec.add({ x: x.toFixed(3), y: y.toFixed(1) }),
   });
   sl.min = z0; sl.max = z1; sl.value = (z0 + z1) / 2;

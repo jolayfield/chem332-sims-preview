@@ -2,8 +2,8 @@
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex"><title>Symmetry operations explorer</title>
 <link rel="stylesheet" href="lib/simkit.css">
-<style>#c{display:block;width:100%;height:340px;background:#fff;border:1px solid var(--line);border-radius:6px;touch-action:none;cursor:grab}
-#verdict{font-weight:600} .yes{color:#2a7a3b} .no{color:#b4531c}</style></head>
+<style>#c{display:block;width:100%;height:340px;background:radial-gradient(circle at 50% 40%,#ffffff 0%,#eef3f9 70%,#e2e9f3 100%);border:1px solid var(--line);border-radius:10px;touch-action:none;cursor:grab}
+#verdict{font-weight:600} .yes{color:#16a34a} .no{color:#ea580c}</style></head>
 <body><div class="wrap">
   <div class="top"><div class="title">Testing symmetry operations on a molecule</div><div class="ver" id="ver"></div></div>
   <div class="given">Molecule: <b id="f"></b>. Drag to rotate. Click atoms to select them (up to 3) for defining an axis.</div>
@@ -45,7 +45,7 @@
   const M = MOL[p.mol];
   document.getElementById('f').textContent = M.f;
   const mass = { H: 1, B: 11, C: 12, N: 14, O: 16, F: 19, S: 32, Cl: 35.5, Xe: 131 };
-  const col = { H: '#f4f4f4', B: '#f5b5a5', C: '#555', N: '#3050f8', O: '#e33', F: '#8fd14f', S: '#e8d03a', Xe: '#42a0b0', Cl: '#1ff01f' };
+  const col = { H: '#e5e7eb', B: '#f5b5a5', C: '#4b5563', N: '#3050f8', O: '#e33', F: '#8fd14f', S: '#e8d03a', Xe: '#42a0b0', Cl: '#1ff01f' };
   const rad = { H: 9, B: 13, C: 13, N: 13, O: 13, F: 12, S: 16, Xe: 18, Cl: 15 };
   let mt = 0, cm = [0, 0, 0]; M.a.forEach(a => { const m = mass[a[0]]; mt += m; for (let i = 0; i < 3; i++) cm[i] += m * a[i + 1]; });
   const atoms = M.a.map(a => ({ el: a[0], r: [a[1] - cm[0] / mt, a[2] - cm[1] / mt, a[3] - cm[2] / mt] }));
@@ -76,20 +76,23 @@
         const u = Math.abs(axisVec[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
         const e1 = norm(cross(axisVec, u)), e2 = cross(axisVec, e1);
         const q = [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([s, t]) => proj([0, 1, 2].map(k => L * (s * e1[k] + t * e2[k]))));
-        ctx.fillStyle = 'rgba(122,63,160,.12)'; ctx.beginPath(); q.forEach((pt, i) => i ? ctx.lineTo(pt[0], pt[1]) : ctx.moveTo(pt[0], pt[1])); ctx.closePath(); ctx.fill();
-      } else if (opName !== 'i') { ctx.strokeStyle = '#7a3fa0'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); ctx.setLineDash([]); }
+        ctx.fillStyle = 'rgba(147,51,234,.12)'; ctx.beginPath(); q.forEach((pt, i) => i ? ctx.lineTo(pt[0], pt[1]) : ctx.moveTo(pt[0], pt[1])); ctx.closePath(); ctx.fill();
+      } else if (opName !== 'i') { ctx.strokeStyle = '#9333ea'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); ctx.setLineDash([]); }
     }
     const P = atoms.map(a => proj(a.r));
-    ctx.strokeStyle = '#888'; ctx.lineWidth = 4;
+    ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 6; ctx.lineCap = 'round';
     bonds.forEach(([i, j]) => { ctx.beginPath(); ctx.moveTo(P[i][0], P[i][1]); ctx.lineTo(P[j][0], P[j][1]); ctx.stroke(); });
     const order = P.map((q, i) => i).sort((i, j) => P[i][2] - P[j][2]);
     order.forEach(i => {
       const a = atoms[i], q = P[i], r = rad[a.el] * scale / 70;
-      ctx.fillStyle = col[a.el]; ctx.strokeStyle = sel.includes(i) ? '#e0a000' : '#333'; ctx.lineWidth = sel.includes(i) ? 4 : 1;
-      ctx.beginPath(); ctx.arc(q[0], q[1], r, 0, 7); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = a.el === 'C' || a.el === 'N' ? '#fff' : '#222'; ctx.font = '11px system-ui'; ctx.textAlign = 'center'; ctx.fillText(i + 1, q[0], q[1] + 4);
+      const gr = ctx.createRadialGradient(q[0] - r * 0.35, q[1] - r * 0.4, r * 0.1, q[0], q[1], r);
+      gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.25, col[a.el]); gr.addColorStop(1, SimKit.hexA(col[a.el], 1).replace(/rgba\((\d+),(\d+),(\d+),1\)/, (m, R, G, B) => `rgb(${R * 0.55 | 0},${G * 0.55 | 0},${B * 0.55 | 0})`));
+      ctx.shadowColor = 'rgba(16,32,64,.25)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 2;
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(q[0], q[1], r, 0, 7); ctx.fill(); ctx.shadowColor = 'transparent';
+      ctx.strokeStyle = sel.includes(i) ? '#f59e0b' : 'rgba(15,27,48,.35)'; ctx.lineWidth = sel.includes(i) ? 4 : 1; ctx.stroke();
+      ctx.fillStyle = a.el === 'C' || a.el === 'N' ? '#fff' : '#222'; ctx.font = '600 11px Inter, system-ui'; ctx.textAlign = 'center'; ctx.fillText(i + 1, q[0], q[1] + 4);
     });
-    if (ghost) { ctx.strokeStyle = '#7a3fa0'; ctx.lineWidth = 2;
+    if (ghost) { ctx.strokeStyle = '#9333ea'; ctx.lineWidth = 2;
       ghost.forEach((g, i) => { const q = proj(g); ctx.beginPath(); ctx.arc(q[0], q[1], rad[atoms[i].el] * scale / 70 + 4, 0, 7); ctx.stroke(); }); }
   }
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];

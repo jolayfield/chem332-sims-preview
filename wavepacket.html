@@ -41,8 +41,8 @@
     xdec: 3, ydec: 3, readY: true, zeroLine: true, xlabel: 'x (nm)', ylabel: 'ψ,  |ψ|²',
     readoutId: 'rd', xUnit: 'nm',
     onDraw: P => {
-      if (showRe) P.line(x => psi(x)[0], '#1d5fa8', 1.5, null, 1200);
-      if (showP) P.line(x => { const [a, b] = psi(x); return a * a + b * b; }, '#b4531c', 2.5, null, 1200);
+      if (showRe) P.line(x => psi(x)[0], '#2563eb', 1.5, null, 1200);
+      if (showP) { const f = x => { const [a, b] = psi(x); return a * a + b * b; }; P.area(f, '#ea580c', 1200, 0.25); P.line(f, '#ea580c', 2.5, null, 1200); }
     },
     onRecord: (x, y) => rec.add({ x: x.toFixed(3), y: y.toFixed(3) }),
   });
@@ -51,8 +51,8 @@
     xmin: k0 - K, xmax: k0 + K, ymin: 0, ymax: 1.15, xstep: nice(K / 2), xminor: nice(K / 2) / 5,
     yLabels: false, xdec: 2, xlabel: 'wave number k (nm⁻¹)', ylabel: '|φ(k)|²',
     onDraw: P => {
-      P.line(k => Math.exp(-((k - k0) ** 2) / (2 * sk * sk)), '#7a3fa0', 2, [5, 4]);
-      for (const [k, w] of C) P.line([[k, 0], [k, w * w]], '#2a7a3b', 2);
+      P.line(k => Math.exp(-((k - k0) ** 2) / (2 * sk * sk)), '#9333ea', 2, [5, 4]);
+      for (const [k, w] of C) P.line([[k, 0], [k, w * w]], '#16a34a', 2);
     },
   });
   document.getElementById('clr').addEventListener('click', () => px.clearMarks());

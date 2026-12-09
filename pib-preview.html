@@ -30,6 +30,7 @@
   th { background: #f1eee8; font-weight: 600; }
   .help { color: var(--muted); font-size: 13px; margin-top: 6px; }
 </style>
+<link rel="stylesheet" href="lib/simkit.css">
 </head>
 <body>
 <div class="wrap">
@@ -43,7 +44,7 @@
 
   <div class="row">
     <span class="readout" id="readout" aria-live="polite">x = --</span>
-    <button id="mark" type="button">Record position</button>
+    <button id="mark" class="primary" type="button">Record position</button>
     <button id="clear" type="button">Clear</button>
     <span style="flex:1"></span>
     <button id="mode-psi" type="button" aria-pressed="true">Show &psi;</button>
@@ -52,7 +53,7 @@
   </div>
 
   <div class="row">
-    <table aria-label="Recorded positions">
+    <table class="data" aria-label="Recorded positions">
       <thead><tr><th>#</th><th>x (nm)</th></tr></thead>
       <tbody id="marks"><tr><td colspan="2" style="text-align:center;color:#888">No positions recorded</td></tr></tbody>
     </table>

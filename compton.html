@@ -28,7 +28,7 @@
   const plot = new SimKit.Plot(document.getElementById('c'), {
     xmin: lo, xmax: hi, ymin: 0, ymax: 1.15, xstep: 1, xminor: 0.2, ystep: 0, yLabels: false,
     xdec: 2, xlabel: 'wavelength (pm)', ylabel: 'intensity', readoutId: 'rd', xUnit: 'pm',
-    onDraw: P => P.line(x => 0.55 * g(x, p.lam0, 0.12) + 1.0 * g(x, shifted(), 0.16), '#1d5fa8', 2, null, 1500),
+    onDraw: P => { const f = x => 0.55 * g(x, p.lam0, 0.12) + 1.0 * g(x, shifted(), 0.16); P.area(f, '#2563eb', 1500); P.line(f, '#2563eb', 2.2, null, 1500); },
     onRecord: x => rec.add({ x: x.toFixed(2) }),
   });
   document.getElementById('clr').addEventListener('click', () => plot.clearMarks());

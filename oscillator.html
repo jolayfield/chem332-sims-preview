@@ -42,11 +42,11 @@
     xdec: 1, ydec: 3, readY: true, xlabel: 'displacement from equilibrium x (pm)', ylabel: 'energy (eV)',
     readoutId: 'rd', xUnit: 'pm', yUnit: 'eV',
     onDraw: P => {
-      P.line(V, '#444', 2, null, 600);
+      P.line(V, '#334155', 2.4, null, 600);
       P.line([[-X, E], [X, E]], '#aaa', 1, [4, 4]);
-      if (showP) P.line(x => E + amp * mx * psi(x / alpha) ** 2 / mx * 1.6, '#b4531c', 2, null, 1200);
-      else P.line(x => E + amp * psi(x / alpha), '#1d5fa8', 2.2, null, 1200);
-      if (showCl) P.line(x => Math.abs(x) < xtp * 0.999 ? E + Math.min(0.9 * hw, 0.15 * hw * xtp / Math.sqrt(xtp * xtp - x * x)) : NaN, '#2a7a3b', 1.8, [6, 3], 1200);
+      if (showP) P.line(x => E + amp * mx * psi(x / alpha) ** 2 / mx * 1.6, '#ea580c', 2, null, 1200);
+      else P.line(x => E + amp * psi(x / alpha), '#2563eb', 2.2, null, 1200);
+      if (showCl) P.line(x => Math.abs(x) < xtp * 0.999 ? E + Math.min(0.9 * hw, 0.15 * hw * xtp / Math.sqrt(xtp * xtp - x * x)) : NaN, '#16a34a', 1.8, [6, 3], 1200);
     },
     onRecord: (x, y) => rec.add({ x: x.toFixed(1), y: y.toFixed(3) }),
   });

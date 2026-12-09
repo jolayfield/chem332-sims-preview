@@ -37,7 +37,7 @@
   const plot = new SimKit.Plot(document.getElementById('c'), {
     xmin: view.hi, xmax: view.lo, ymin: 0, ymax: 1, xstep: 1, xminor: 0.2, ystep: 0, yLabels: false, xdec: 4,
     readoutId: 'rd', xUnit: 'ppm', xName: 'δ', xlabel: 'δ (ppm)', ylabel: 'intensity',
-    onDraw: P => P.line(spec, '#1d5fa8', 1.6, null, 3000),
+    onDraw: P => { P.area(spec, '#2563eb', 3000, 0.22); P.line(spec, '#2563eb', 1.6, null, 3000); },
     onRecord: x => { center = x; rec.add({ x: x.toFixed(4) }); },
   });
   function setView(lo, hi) {
