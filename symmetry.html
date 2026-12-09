@@ -19,7 +19,7 @@
     <button id="apply" type="button">Apply</button>
   </div>
   <div class="row"><span id="verdict" aria-live="polite">Choose an axis and an operation, then Apply.</span></div>
-  <div class="row"><button id="keep" type="button" disabled>Add to my list</button><button id="clr" type="button">Clear list</button><button id="desel" type="button">Clear atom selection</button></div>
+  <div class="row"><button id="keep" type="button" disabled>Add to my list</button><button id="clr" type="button">Clear list</button><button id="desel" type="button">Clear atom selection</button><span class="spacer"></span><button id="showax" type="button" aria-pressed="true">Show x, y, z axes</button><button id="resetv" type="button">Reset view</button></div>
   <div class="row"><table class="data"><thead><tr><th>#</th><th style="text-align:left">Symmetry operation found</th></tr></thead><tbody id="tb"></tbody></table></div>
   <div class="help">Hollow circles show where each atom goes under the operation. An operation is a symmetry operation when every atom lands on an identical atom. The axis passes through the molecule's center of mass; a &sigma; plane is perpendicular to the chosen axis.</div>
 </div>
@@ -66,10 +66,62 @@
   const cv = document.getElementById('c'), ctx = cv.getContext('2d');
   let scale = 70, W = 0, H = 0;
   const proj = v => { const s = app(R, v); return [W / 2 + scale * s[0], H / 2 - scale * s[1], s[2]]; };
+  let showAx = true;
+  const AXC = [['x', '#dc2626'], ['y', '#16a34a'], ['z', '#2563eb']];
+  // frame axes through the center of mass, hidden where an atom sits in front of them
+  function frameAxes(L) {
+    if (!showAx) return;
+    const disks = atoms.map(a => { const q = proj(a.r); return [q[0], q[1], q[2], rad[a.el] * scale / 70 + 1]; });
+    const hidden = (x, y, z) => disks.some(d => { const r2 = d[3] * d[3] - (x - d[0]) ** 2 - (y - d[1]) ** 2; return r2 > 0 && d[2] + Math.sqrt(r2) / scale > z + 1e-3; });
+    for (let k = 0; k < 3; k++) for (const sg of [1, -1]) {
+      const c = AXC[k][1], N = 60;
+      ctx.save(); ctx.strokeStyle = c; ctx.lineCap = 'butt';
+      ctx.globalAlpha = sg > 0 ? 0.95 : 0.6; ctx.lineWidth = sg > 0 ? 2.6 : 2; if (sg < 0) ctx.setLineDash([7, 5]);
+      ctx.beginPath(); let pen = false;
+      for (let i = 0; i <= N; i++) {
+        const e = [0, 0, 0]; e[k] = sg * L * i / N; const q = proj(e);
+        if (hidden(q[0], q[1], q[2])) { pen = false; continue; }
+        if (pen) ctx.lineTo(q[0], q[1]); else { ctx.moveTo(q[0], q[1]); pen = true; }
+      }
+      ctx.stroke(); ctx.restore();
+      if (sg > 0) {
+        const e = [0, 0, 0]; e[k] = L; const t = proj(e), o = proj([0, 0, 0]);
+        if (hidden(t[0], t[1], t[2])) continue;
+        const dx = t[0] - o[0], dy = t[1] - o[1], d = Math.hypot(dx, dy);
+        ctx.save(); ctx.fillStyle = c;
+        if (d > 12) {
+          const ux = dx / d, uy = dy / d, ah = 11;
+          ctx.beginPath(); ctx.moveTo(t[0] + ux * 4, t[1] + uy * 4);
+          ctx.lineTo(t[0] - ux * ah + uy * ah * 0.45, t[1] - uy * ah - ux * ah * 0.45);
+          ctx.lineTo(t[0] - ux * ah - uy * ah * 0.45, t[1] - uy * ah + ux * ah * 0.45); ctx.closePath(); ctx.fill();
+        }
+        const lx = d > 1 ? t[0] + dx / d * 16 : t[0] + 12, ly = d > 1 ? t[1] + dy / d * 16 : t[1] - 12;
+        ctx.font = '700 15px Inter, system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.strokeText(AXC[k][0], lx, ly); ctx.fillText(AXC[k][0], lx, ly);
+        ctx.restore();
+      }
+    }
+  }
+  // small orientation triad in the corner, always visible
+  function triad() {
+    const cx = 44, cy = H - 44, l = 28;
+    ctx.save(); ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.strokeStyle = '#d9e0ea'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(cx, cy, 38, 0, 7); ctx.fill(); ctx.stroke();
+    const ord = [0, 1, 2].map(k => { const e = [0, 0, 0]; e[k] = 1; return [k, app(R, e)]; }).sort((a, b) => a[1][2] - b[1][2]);
+    ord.forEach(([k, v]) => {
+      const x = cx + l * v[0], y = cy - l * v[1], c = AXC[k][1];
+      ctx.strokeStyle = c; ctx.fillStyle = c; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(x, y); ctx.stroke();
+      ctx.beginPath(); ctx.arc(x, y, 3, 0, 7); ctx.fill();
+      ctx.font = '700 12px Inter, system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const d = Math.hypot(v[0], v[1]) || 1; ctx.fillText(AXC[k][0], cx + (l + 9) * v[0] / Math.max(d, 0.35), cy - (l + 9) * v[1] / Math.max(d, 0.35));
+    });
+    ctx.restore();
+  }
   function draw() {
     const dpr = devicePixelRatio || 1, rc = cv.getBoundingClientRect(); W = rc.width; H = rc.height;
     cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
-    const ext = Math.max(...atoms.map(a => Math.hypot(...a.r))) + 0.6; scale = Math.min(W, H) / 2 / ext;
+    const ext = Math.max(...atoms.map(a => Math.hypot(...a.r))) + 0.75; scale = Math.min(W, H) / 2 / ext;
     if (axisVec) {
       const L = ext + 0.3, a = proj(axisVec.map(x => x * L)), b = proj(axisVec.map(x => -x * L));
       if (opName === 's') { // draw plane as a translucent square
@@ -79,6 +131,7 @@
         ctx.fillStyle = 'rgba(147,51,234,.12)'; ctx.beginPath(); q.forEach((pt, i) => i ? ctx.lineTo(pt[0], pt[1]) : ctx.moveTo(pt[0], pt[1])); ctx.closePath(); ctx.fill();
       } else if (opName !== 'i') { ctx.strokeStyle = '#9333ea'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); ctx.setLineDash([]); }
     }
+    const AL = ext + 0.1;
     const P = atoms.map(a => proj(a.r));
     ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 6; ctx.lineCap = 'round';
     bonds.forEach(([i, j]) => { ctx.beginPath(); ctx.moveTo(P[i][0], P[i][1]); ctx.lineTo(P[j][0], P[j][1]); ctx.stroke(); });
@@ -94,7 +147,12 @@
     });
     if (ghost) { ctx.strokeStyle = '#9333ea'; ctx.lineWidth = 2;
       ghost.forEach((g, i) => { const q = proj(g); ctx.beginPath(); ctx.arc(q[0], q[1], rad[atoms[i].el] * scale / 70 + 4, 0, 7); ctx.stroke(); }); }
+    frameAxes(AL);
+    triad();
   }
+  const R0 = R.map(r => r.slice());
+  document.getElementById('showax').onclick = e => { showAx = !showAx; e.currentTarget.setAttribute('aria-pressed', showAx); draw(); };
+  document.getElementById('resetv').onclick = () => { R = R0.map(r => r.slice()); draw(); };
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   const norm = v => { const n = Math.hypot(...v); return v.map(x => x / n); };
   function getAxis() {
